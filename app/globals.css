@@ -1192,3 +1192,9 @@ html.embebido .indice-evento { top: 0; }
 @media (max-width: 1023px) { .conclusiones { grid-template-columns: minmax(0, 1fr); } }
 .ancla { display: block; position: relative; top: calc(-1 * (var(--marco) + var(--menu) + 60px)); visibility: hidden; }
 #cronica, #aliados, #asistentes, #encuesta, #juego { scroll-margin-top: calc(var(--marco) + var(--menu) + 60px); }
+/* Aliados con logo: placa blanca (los logos vienen sobre blanco) */
+.logos { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); align-content: start; }
+.logo-cell--img { background: #fff; border: 2px solid transparent; min-height: 140px; padding: 18px; transition: border-color 120ms linear, box-shadow 120ms linear; }
+.logo-cell--img:hover { border-color: var(--phos); box-shadow: 0 0 18px rgba(250, 57, 186, 0.35); }
+.logo-cell--img img { max-width: 100%; max-height: 90px; }
+.mini-logos img { background: #fff; border: 0; padding: 6px; }

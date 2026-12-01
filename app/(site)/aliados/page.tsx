@@ -13,7 +13,7 @@ export default async function Page() {
         <div className="logos">
           {aliados.map((a) => {
             const inner = a.logo ? <img src={a.logo} alt={a.nombre} /> : <span className="mono">[logo]</span>;
-            return a.url ? <a key={a.slug} className="logo-cell" href={a.url} target="_blank" rel="noreferrer" aria-label={a.nombre}>{inner}</a> : <div key={a.slug} className="logo-cell">{inner}</div>;
+            return a.url ? <a key={a.slug} className={`logo-cell${a.logo ? ' logo-cell--img' : ''}`} href={a.url} target="_blank" rel="noreferrer" aria-label={a.nombre}>{inner}</a> : <div key={a.slug} className={`logo-cell${a.logo ? ' logo-cell--img' : ''}`} title={a.nombre}>{inner}</div>;
           })}
         </div>
         <article className="card card--accent ally-cta">
