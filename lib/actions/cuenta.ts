@@ -74,6 +74,9 @@ export async function actualizarPerfil(_: FormState, fd: FormData): Promise<Form
     github: github || null,
     ciudad: clean(fd.get('ciudad'), 60) || null,
     bio: clean(fd.get('bio'), 280) || null,
+    // Intereses (etiquetas): sin repetidos, de 2 a 24 caracteres, máximo 12.
+    intereses: fd.getAll('intereses').map((v) => String(v).replace(/\s+/g, ' ').trim().slice(0, 24))
+      .filter((v, i, a) => v.length >= 2 && a.findIndex((x) => x.toLowerCase() === v.toLowerCase()) === i).slice(0, 12),
     en_mundo: fd.get('en_mundo') === 'on',
   };
   if (!datos.nombre) return { error: 'Escribe tu nombre.' };
@@ -83,6 +86,7 @@ export async function actualizarPerfil(_: FormState, fd: FormData): Promise<Form
   if (error) return { error: msg(error) };
   revalidatePath('/cuenta');
   revalidatePath('/comunidad');
+  revalidatePath(`/hackers/${usuario}`);
   return { ok: 'Perfil guardado.' };
 }
 

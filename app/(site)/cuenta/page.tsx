@@ -7,6 +7,7 @@ import { DatosForm } from '@/components/DatosForm';
 import { AvatarEditor } from '@/components/AvatarEditor';
 import { createClient } from '@/lib/supabase/server';
 import { actualizarPerfil, salir } from '@/lib/actions/cuenta';
+import { CampoTags } from '@/components/CampoTags';
 import { requireSesion } from '@/lib/auth';
 import { getEventos, getHistorial, ESTADOS, TIPOS } from '@/lib/eventos';
 import { HEAD_CUENTA } from '@/lib/heads';
@@ -45,7 +46,8 @@ export default async function Page() {
             <label className="field"><span>GitHub</span><input name="github" maxLength={60} defaultValue={perfil.github ?? ''} placeholder="tu-usuario" /></label>
             <label className="field"><span>Ciudad</span><input name="ciudad" maxLength={60} defaultValue={perfil.ciudad ?? ''} placeholder="Chihuahua" /></label>
           </div>
-          <label className="field"><span>Bio</span><textarea name="bio" maxLength={280} defaultValue={perfil.bio ?? ''} placeholder="Qué te gusta construir (máx. 280 caracteres)" /></label>
+          <label className="field"><span>Descripción</span><textarea name="bio" maxLength={280} rows={4} defaultValue={perfil.bio ?? ''} placeholder="Cuéntale a la comunidad quién eres y qué te gusta construir (máx. 280 caracteres)" /></label>
+          <CampoTags inicial={perfil.intereses ?? []} />
           <label className="check">
             <input type="checkbox" name="en_mundo" defaultChecked={perfil.en_mundo} />
             <span>Aparecer en el <Link href="/comunidad">mundo de la comunidad</Link> (solo se muestra tu @usuario).</span>

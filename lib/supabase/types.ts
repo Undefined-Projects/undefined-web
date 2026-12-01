@@ -221,14 +221,14 @@ isOneToOne: false
                   ]
                 },"perfiles": {
                   Row: {
-                    "avatar": string | null,"bio": string | null,"ciudad": string | null,"creado_en": string,"en_mundo": boolean,"es_admin": boolean,"github": string | null,"id": string,"nombre": string,"usuario": string
+                    "avatar": string | null,"bio": string | null,"ciudad": string | null,"creado_en": string,"en_mundo": boolean,"es_admin": boolean,"github": string | null,"id": string,"intereses": (string)[],"nombre": string,"usuario": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar"?: string | null,"bio"?: string | null,"ciudad"?: string | null,"creado_en"?: string,"en_mundo"?: boolean,"es_admin"?: boolean,"github"?: string | null,"id": string,"nombre": string,"usuario": string
+                    "avatar"?: string | null,"bio"?: string | null,"ciudad"?: string | null,"creado_en"?: string,"en_mundo"?: boolean,"es_admin"?: boolean,"github"?: string | null,"id": string,"intereses"?: (string)[],"nombre": string,"usuario": string
                   }
                   Update: {
-                    "avatar"?: string | null,"bio"?: string | null,"ciudad"?: string | null,"creado_en"?: string,"en_mundo"?: boolean,"es_admin"?: boolean,"github"?: string | null,"id"?: string,"nombre"?: string,"usuario"?: string
+                    "avatar"?: string | null,"bio"?: string | null,"ciudad"?: string | null,"creado_en"?: string,"en_mundo"?: boolean,"es_admin"?: boolean,"github"?: string | null,"id"?: string,"intereses"?: (string)[],"nombre"?: string,"usuario"?: string
                   }
                   Relationships: [
                     
@@ -296,6 +296,9 @@ isOneToOne: false
                            },
 "inscribirse":
 { Args: { "p_evento": string,"p_responsiva": boolean }; Returns: string
+                           },
+"intereses_validos":
+{ Args: { "t": (string)[] }; Returns: boolean
                            },
 "nuevo_codigo":
 { Args: Record<PropertyKey, never>; Returns: string

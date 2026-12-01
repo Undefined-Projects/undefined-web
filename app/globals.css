@@ -1253,3 +1253,16 @@ html.embebido .indice-evento { top: 0; }
 .construccion-titulo { margin: 0; font: 400 clamp(30px, 5vw, 64px)/1 var(--f-pixel); text-transform: uppercase; color: var(--phos-hi); text-shadow: var(--bloom-2); }
 .construccion p:not(.construccion-titulo) { font-size: 16px; line-height: 1.6; color: var(--phos-soft); max-width: 62ch; }
 .construccion-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Intereses (etiquetas) */
+.tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--phos); background: rgba(250, 57, 186, 0.1); color: var(--phos-hi); font: 600 13px var(--f-mono); line-height: 1.3; }
+.tag button { all: unset; cursor: pointer; font-size: 15px; line-height: 1; color: var(--phos); padding: 0 2px; }
+.tag button:hover, .tag button:focus-visible { color: var(--phos-hi); outline: 1px solid var(--phos); }
+.tags-campo { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 46px; padding: 6px 8px; border: 1px solid var(--rule); border-bottom: 2px solid var(--phos); background: rgba(250, 57, 186, 0.04); cursor: text; }
+.tags-campo:focus-within { border-color: var(--phos); }
+.tags-campo input { flex: 1 1 140px; min-width: 120px; border: 0; background: transparent; color: var(--phos-hi); font: 15px var(--f-mono); padding: 6px 4px; outline: none; }
+.tags-sugeridas { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.tag--sugerida { border-style: dashed; background: transparent; color: var(--phos-soft); cursor: pointer; }
+.tag--sugerida:hover, .tag--sugerida:focus-visible { border-style: solid; color: var(--phos-hi); }
+.tags-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.perfil-sobre { display: flex; flex-direction: column; gap: 10px; }
+.perfil-bio { margin: 0 0 6px; font-size: 16px; line-height: 1.6; color: var(--phos-soft); white-space: pre-line; }
