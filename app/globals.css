@@ -1365,3 +1365,7 @@ html.embebido .indice-evento { top: 0; }
 .casa-opcion { padding: 6px 12px; border: 1px solid var(--phos); background: transparent; color: var(--phos-soft); font: 600 13px var(--f-mono); cursor: pointer; }
 .casa-opcion[aria-pressed="true"] { background: var(--phos); color: var(--screen); }
 .casa-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.casa-grupo { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px solid var(--rule); }
+.casa-grupo-t { font: 700 13px var(--f-pixel); text-transform: uppercase; color: var(--phos); }
+.casa-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
+.casa-color { width: 28px; height: 28px; }

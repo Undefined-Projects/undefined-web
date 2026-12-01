@@ -322,6 +322,12 @@ isOneToOne: false
 "cancelar_sin_equipo":
 { Args: { "p_evento": string }; Returns: undefined
                            },
+"casa_booleano":
+{ Args: { "k": string,"p": Json }; Returns: boolean
+                           },
+"casa_entero":
+{ Args: { "a": number,"b": number,"k": string,"p": Json }; Returns: number
+                           },
 "crear_equipo":
 { Args: { "p_evento": string,"p_nombre": string,"p_responsiva": boolean }; Returns: string
                            },
@@ -329,7 +335,7 @@ isOneToOne: false
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "guardar_casa":
-{ Args: { "p_jardin": number,"p_luz": boolean,"p_pared": number,"p_puerta": number,"p_techo": number,"p_ventana": number }; Returns: number
+{ Args: { "p_diseno": Json }; Returns: number
                            },
 "inscribirse":
 { Args: { "p_evento": string,"p_responsiva": boolean }; Returns: string

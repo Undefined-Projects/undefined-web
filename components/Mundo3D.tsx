@@ -195,7 +195,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       for (const [k, v] of ocupadas) if (v.parcela === c.parcela) casasTex.set(k, { tex: t, i: v.i, j: v.j });
       sprites.push({ tipo: 'retrato', nivel: 'isla', id: `casa-${c.u}`, x: p.x + 0.35, y: p.y + 2.55, tex: buzon(d), escala: 0.55, alto: 0.5 - 0.55 / 2, solido: 0.15, usuario: c.u, casa: true });
       const jt = jardin(d.jardin);
-      if (jt) sprites.push({ tipo: 'retrato', nivel: 'isla', id: `jardin-${c.u}`, x: p.x + 1.6, y: p.y + 2.45, tex: jt, escala: d.jardin === 3 ? 1.1 : 0.55, alto: 0.5 - (d.jardin === 3 ? 1.1 : 0.55) / 2, solido: d.jardin === 3 ? 0.12 : 0 });
+      if (jt) sprites.push({ tipo: 'retrato', nivel: 'isla', id: `jardin-${c.u}`, x: p.x + 1.6, y: p.y + 2.45, tex: jt.tex, escala: jt.escala, alto: 0.5 - jt.escala / 2, solido: jt.solido });
     }
     recursos.current = { tex, sprites, lamparas, muro, nitidas, casas: casasTex };
     /** Objeto alto con textura propia (no 64×64): se para en el piso y mide `alto` unidades. */
@@ -541,7 +541,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
             continue;
           }
           if (TIPO[my * ANCHO + mx] !== 4) continue;
-          const h = adentroFaro && (ch === 'F' || ch === 'V') ? 1 : ALTURA[ch] ?? 1;
+          const h = adentroFaro && (ch === 'F' || ch === 'V') ? 1 : ch === 'C' ? recursos.current!.casas.get(my * ANCHO + mx)?.tex.h ?? 1 : ALTURA[ch] ?? 1;
           if (h <= maxAlto) continue;
           golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h, desde: 0, celda: my * ANCHO + mx };
           if (cerca === Infinity) cerca = golpes[n - 1].perp;
@@ -558,6 +558,8 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
           let tx = (wx * T) | 0;
           if ((ld === 0 && rx > 0) || (ld === 1 && ry < 0)) tx = T - tx - 1;
           if (ch === 'H' || ch === 'L') tx = T - tx - 1; // llevan texto o logos: que se lean derecho en las cuatro caras
+          // Casitas: x de la textura de izquierda a derecha según quien mira (frente/atrás tienen dos mitades distintas).
+          const vista = ld === 1 ? (ry < 0 ? wx : 1 - wx) : (rx > 0 ? wx : 1 - wx);
           const interiorMuro = ch === 'I' || ch === 'E' || adentroFaro;
           const alta = ch === 'F' || ch === 'V' || ch === 'P'; // la torre del faro (lleva la linterna encendida arriba)
           const pilar = ch === 'H';
@@ -576,7 +578,16 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
             } else {
               // Casita: el frente (sur) lleva puerta y ventana; atrás y los costados, su propia textura.
               const cc = ch === 'C' ? recursos.current!.casas.get(celda) : undefined;
-              const caraCasa = cc && (ld === 1 && ry < 0 ? (cc.i === 0 ? cc.tex.puerta : cc.tex.ventana) : ld === 1 ? cc.tex.atras : cc.tex.lado);
+              if (cc) {
+                const t = cc.tex, cara = ld === 1 ? (ry < 0 ? (cc.i === 0 ? t.frenteIzq : t.frenteDer) : (cc.i === 1 ? t.atrasIzq : t.atrasDer)) : t.lado;
+                const fila = Math.min(cara.th - 1, Math.max(0, ((1 - u / h) * cara.th) | 0));
+                c = cara.tex[fila * T + Math.min(T - 1, (vista * T) | 0)];
+                if (c >>> 24 === 0) continue; // techo a dos aguas y huecos del barandal: se ve lo de atrás
+                if (ld === 1) c = mult(c, 0.86);
+                buf[k] = niebla(c, perp, false); cielo[k] = 0; prof[k] = perp;
+                continue;
+              }
+              const caraCasa = undefined as Uint32Array | undefined;
               const tt = caraCasa ? caraCasa : (alta && u > 1) || ch === 'P' ? tex.paredes.F : ch === 'L' ? recursos.current!.muro.get(celda) ?? tex.paredes.H : ch === 'A' || ch === 'C' ? tex.paredes.H : tex.paredes[ch];
               const vv = ch === 'L' || ch === 'C' ? 1 - u / h : 1 - (u % 1); // muros que se pintan una sola vez a todo lo alto
               c = tt[(((vv * T) | 0) & 63) * T + tx];
