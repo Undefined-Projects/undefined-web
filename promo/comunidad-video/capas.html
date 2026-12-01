@@ -7,7 +7,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
 .capa{position:absolute;inset:0;display:none}
-body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="t1"] #t1, body[data-capa="t2"] #t2, body[data-capa="t3"] #t3, body[data-capa="t4"] #t4, body[data-capa="t5"] #t5, body[data-capa="t6"] #t6, body[data-capa="t7"] #t7, body[data-capa="t8"] #t8, body[data-capa="t9"] #t9, body[data-capa="fin"] #fin, body[data-capa="boot"] #boot{display:block}
+body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="t1"] #t1, body[data-capa="t2"] #t2, body[data-capa="t3"] #t3, body[data-capa="t4"] #t4, body[data-capa="t5"] #t5, body[data-capa="t6"] #t6, body[data-capa="t7"] #t7, body[data-capa="t8"] #t8, body[data-capa="t9"] #t9, body[data-capa="fin"] #fin, body[data-capa="boot"] #boot, body[data-capa="slot"] #slot{display:block}
 /* Monitor: donde va el video (1000×625 en x=40, y=620) */
 #fondo{background:var(--mueble)}
 #vidrio{position:absolute;left:24px;top:24px;right:24px;bottom:24px;background:var(--screen);border:3px solid var(--phos);overflow:hidden;
@@ -24,7 +24,7 @@ body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="
 #oia b{font-weight:400;color:var(--phos)}
 #oia .ok::before{content:"";display:inline-block;width:12px;height:12px;margin-right:10px;background:var(--verde);box-shadow:0 0 10px var(--verde)}
 .slot-lbl{position:absolute;left:0;right:0;top:1594px;text-align:center;font:400 22px var(--px);letter-spacing:4px;color:var(--hi);text-shadow:0 0 12px rgba(250,57,186,.8)}
-.slot{position:absolute;left:126px;right:126px;top:1624px;height:136px;border:4px dashed var(--phos);background:repeating-linear-gradient(-45deg,rgba(250,57,186,.10) 0 14px,transparent 14px 28px);box-shadow:0 0 30px rgba(250,57,186,.35)}
+.slot{position:absolute;left:126px;right:126px;top:1624px;height:136px;border:4px dashed var(--phos);background:repeating-linear-gradient(-45deg,rgba(250,57,186,.10) 0 14px,transparent 14px 28px),rgba(10,7,12,.55);box-shadow:0 0 30px rgba(250,57,186,.35)}
 .key{position:absolute;left:70px;right:70px;top:1660px;height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background-color:var(--phos);background-image:var(--rayas);color:var(--screen);box-shadow:10px 10px 0 var(--blue),0 0 40px rgba(250,57,186,.55)}
 .key b{font:700 50px/1 var(--mono)}
 .key small{font:700 20px var(--mono);letter-spacing:4px}
@@ -63,9 +63,9 @@ body.quieto #boot *{animation:none!important;opacity:1!important}
   <div id="vidrio"><svg id="pistas" width="1032" height="1872"></svg></div>
   <div id="barra"><span class="esq"></span><span>UNDEFINED.SAS</span><span style="opacity:.6">·</span><span>3D WORLD</span><span class="der">COMUNIDAD</span></div>
   <p id="rec"><b>●</b> REC · GRABADO EN VIVO</p><p id="rec2">UNDEFINEDCLUB.ORG/3D</p>
-  <p class="slot-lbl">▼ REGÍSTRATE AQUÍ ▼</p><div class="slot"></div>
   <div id="oia"><span class="ok">EN LÍNEA</span><span><b>@UNDEFINEDCUU</b></span><span>DEFINED YOUR UNDEFINED</span></div>
 </div>
+<div class="capa" id="slot"><p class="slot-lbl">▼ REGÍSTRATE AQUÍ ▼</p><div class="slot"></div></div>
 <div class="capa" id="marco">
   <div class="tubo"></div><div class="vin"></div><div class="mon"></div>
   <span class="esq" style="left:22px;top:602px;border-right:0;border-bottom:0"></span><span class="esq" style="left:1032px;top:602px;border-left:0;border-bottom:0"></span>

@@ -6,7 +6,7 @@ const path = require('path');
   const p = await b.newPage({ viewport: { width: 1080, height: 1920 } });
   await p.goto('file://' + path.resolve(__dirname, 'capas.html'), { waitUntil: 'networkidle' });
   await p.evaluate(() => document.fonts.ready);
-  for (const c of ['fondo', 'marco', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 'fin']) {
+  for (const c of ['fondo', 'marco', 't1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9', 'fin', 'slot']) {
     await p.evaluate((c) => {
       document.body.dataset.capa = c;
       // El título se achica hasta caber en el ancho (algunas frases son largas).

@@ -47,19 +47,19 @@ for ini, fin, notas, vol in ACORDES:
             poner(v, ini, 1.0, pan)
 # bajo sub
 for ini, fin, notas, vol in ACORDES:
-    n = int((fin - ini + 0.5) * SR); poner(np.sin(2 * np.pi * nota(notas[0] - 12) * np.arange(n) / SR) * env(n, 0.4, 0.5) * vol * 1.4, ini)
+    n = int((fin - ini + 0.5) * SR); poner(np.sin(2 * np.pi * nota(notas[0] - 12) * np.arange(n) / SR) * env(n, 0.4, 0.5) * vol * 0.7, ini)
 
 # ── Latido de máquina (la "anatomía"): lub-dub desde la isla del HackMeThon; se acelera hacia el final
 def bombo(f0=110, f1=42, dur=0.45, gan=1.0):
     n = int(dur * SR); tt = np.arange(n) / SR
     fase = 2 * np.pi * np.cumsum(f1 + (f0 - f1) * np.exp(-tt * 28)) / SR
-    return np.sin(fase) * np.exp(-tt * 7) * gan
-def golpeseco(dur=0.06, gan=0.25):
+    return np.sin(fase) * np.exp(-tt * 7) * (1 - np.exp(-tt * 400)) * gan  # ataque suave: sin chasquido
+def golpeseco(dur=0.05, gan=0.10):
     n = int(dur * SR); return fft_filtro(rng.standard_normal(n), lo=5000) * np.exp(-np.arange(n) / SR * 60) * gan
 tiempo = 16.0
 while tiempo < 42.4:
     bpm = 92 if tiempo < 29 else 104 if tiempo < 38 else 118
-    beat = 60 / bpm; fuerza = 0.55 if tiempo < 29 else 0.7
+    beat = 60 / bpm; fuerza = 0.32 if tiempo < 29 else 0.4
     poner(bombo(gan=fuerza), tiempo); poner(bombo(f0=90, gan=fuerza * 0.55), tiempo + beat * 0.32)
     if tiempo >= 29:
         for k in range(4): poner(golpeseco(), tiempo + k * beat / 4, 1.0 if k % 2 else 0.5, pan=(-0.4 if k % 2 else 0.4))
@@ -69,8 +69,8 @@ while tiempo < 42.4:
 for r in RAYOS:
     n = int(4.5 * SR); tt = np.arange(n) / SR
     crack = fft_filtro(rng.standard_normal(n), lo=200, hi=4000) * np.exp(-tt * 9) * 0.9
-    rugido = fft_filtro(rng.standard_normal(n), hi=140, pendiente=2) * (np.exp(-tt * 0.9) * (1 + 0.6 * np.sin(2 * np.pi * 1.7 * tt))) * 3.2
-    poner(crack + rugido, r, 0.9, pan=0.15)
+    rugido = fft_filtro(rng.standard_normal(n), hi=140, pendiente=2) * (np.exp(-tt * 0.9) * (1 + 0.4 * np.sin(2 * np.pi * 1.7 * tt))) * 1.4
+    poner(fft_filtro(crack, hi=2500) * 0.6 + rugido, r, 0.55, pan=0.15)
 
 # ── Barridos (whoosh) antes de cada corte y fallas digitales en el corte
 for c in CORTES:
@@ -78,30 +78,31 @@ for c in CORTES:
     w = fft_filtro(rng.standard_normal(n), lo=300, hi=5000) * np.sin(np.pi * tt / 0.6) ** 2 * 0.22
     poner(w, c - 0.45, pan=-0.5 + (c % 2) * 0.5)
     for k in range(3):  # tartamudeo digital
-        m = int(0.025 * SR); poner(np.sign(np.sin(2 * np.pi * (900 + 400 * k) * np.arange(m) / SR)) * 0.05, c + k * 0.04, pan=0.3 * (k - 1))
+        m = int(0.03 * SR); poner(np.sin(2 * np.pi * (900 + 400 * k) * np.arange(m) / SR) * np.hanning(m) * 0.03, c + k * 0.04, pan=0.3 * (k - 1))
 
 # ── Arranque de la terminal (0–3 s): pitidos de tecla y uno de "listo"
 for k in range(16):
-    m = int(0.018 * SR); poner(np.sign(np.sin(2 * np.pi * (1800 + 90 * (k % 4)) * np.arange(m) / SR)) * np.linspace(1, 0, m) * 0.045, 0.35 + k * 0.13)
+    m = int(0.022 * SR); poner(np.sin(2 * np.pi * (1500 + 90 * (k % 4)) * np.arange(m) / SR) * np.hanning(m) * 0.05, 0.35 + k * 0.13)
 m = int(0.25 * SR); poner(np.sin(2 * np.pi * 880 * np.arange(m) / SR) * env(m, 0.005, 0.2) * 0.12, 2.55)
 
 # ── Subida antes del final y golpe grande al llegar a la invitación
 n = int(3.5 * SR); tt = np.arange(n) / SR
-subida = fft_filtro(rng.standard_normal(n), lo=600, hi=9000) * (tt / 3.5) ** 3 * 0.35 + np.sin(2 * np.pi * np.cumsum(200 + 900 * (tt / 3.5) ** 2) / SR) * (tt / 3.5) ** 2 * 0.06
+subida = fft_filtro(rng.standard_normal(n), lo=600, hi=7000) * (tt / 3.5) ** 3 * 0.16 + np.sin(2 * np.pi * np.cumsum(200 + 900 * (tt / 3.5) ** 2) / SR) * (tt / 3.5) ** 2 * 0.06
 poner(subida, 42.5 - 3.5)
-poner(bombo(f0=160, f1=32, dur=3.5, gan=1.4), 42.5)
-n = int(3 * SR); poner(fft_filtro(rng.standard_normal(n), lo=2500) * np.exp(-np.arange(n) / SR * 2.2) * 0.35, 42.5, pan=0.2)
-poner(fft_filtro(rng.standard_normal(n), lo=2500) * np.exp(-np.arange(n) / SR * 2.2) * 0.35, 42.52, pan=-0.2)
+poner(bombo(f0=140, f1=38, dur=3.0, gan=0.55), 42.5)
+n = int(3 * SR); poner(fft_filtro(rng.standard_normal(n), lo=2500) * np.exp(-np.arange(n) / SR * 2.2) * 0.14, 42.5, pan=0.2)
+poner(fft_filtro(rng.standard_normal(n), lo=2500) * np.exp(-np.arange(n) / SR * 2.2) * 0.14, 42.52, pan=-0.2)
 
 # ── Reverberación (convolución con una cola de ruido que decae) y mezcla final
 ir_n = int(2.6 * SR); ir_t = np.arange(ir_n) / SR
 for canal in (L, R):
     ir = rng.standard_normal(ir_n) * np.exp(-ir_t * 2.4); ir = fft_filtro(ir, hi=5000); ir /= np.sqrt(np.sum(ir ** 2))
     largo = N + ir_n; c = np.fft.irfft(np.fft.rfft(canal, largo) * np.fft.rfft(ir, largo), largo)[:N]
-    canal += c * 0.28
+    canal += c * 0.2
 fade = int(2.5 * SR); L[-fade:] *= np.linspace(1, 0, fade) ** 1.5; R[-fade:] *= np.linspace(1, 0, fade) ** 1.5
-mezcla = np.stack([L, R], 1); mezcla = np.tanh(mezcla * 1.6) / np.tanh(1.6)   # saturación suave
-mezcla *= 0.89 / np.max(np.abs(mezcla))
+mezcla = np.stack([L, R], 1)
+mezcla = fft_filtro(mezcla[:, 0], lo=28)[:, None] * [1, 0] + fft_filtro(mezcla[:, 1], lo=28)[:, None] * [0, 1]  # quita el subgrave que satura bocinas
+mezcla *= 0.5 / np.max(np.abs(mezcla))  # mucho margen: el volumen final lo ajusta loudnorm en montar.py
 with wave.open(sys.argv[1], 'wb') as w:
     w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes((mezcla * 32767).astype('<i2').tobytes())
 print('ok', DUR, 's')

@@ -38,9 +38,11 @@ for k in range(len(TOMAS)):
     f.append(f"[{prev}][c{k}]overlay=x=0:y='if(lt(t,{a+0.05}),70,if(lt(t,{a+0.45}),70*pow(1-(t-{a+0.05})/0.4,3),0))':enable='between(t,{a},{z})'[b{k}]"); prev = f'b{k}'
 # Imagen final (con espacio para el enlace): acercamiento lento
 i = entrada('-loop', '1', '-framerate', '30', '-t', f'{FIN}', '-i', f'{C}/final.png')
-f.append(f"[{i}:v]scale=1080:1920,zoompan=z='1+0.00025*on':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,format=rgba,"
-         f"fade=t=in:st=0:d=0.25:alpha=1,setpts=PTS-STARTPTS+{cortes[-1]}/TB[fin]")
-f.append(f'[{prev}][fin]overlay=0:0:eof_action=pass[b_fin]'); prev = 'b_fin'
+f.append(f"[{i}:v]format=rgba,fade=t=in:st=0:d=0.25:alpha=1,setpts=PTS-STARTPTS+{cortes[-1]}/TB[fin]")
+f.append(f'[{prev}][fin]overlay=0:0:eof_action=pass[b_fin]')
+# El espacio para el enlace: una sola capa encima de todo, igual en el video y en la imagen final
+sl = entrada('-loop', '1', '-framerate', '30', '-t', f'{TOTAL}', '-i', f'{C}/slot.png')
+f.append(f'[{sl}:v]format=rgba[slot]'); f.append('[b_fin][slot]overlay=0:0[b_slot]'); prev = 'b_slot'
 # Destellos blancos en los relámpagos y en la llegada del final
 fl = '+'.join([f"between(t,{r-0.02},{r+0.4})*(1-(t-{r-0.02})/0.42)" for r in RAYOS + [cortes[-1]]])
 f.append(f"[{prev}]format=yuv420p,eq=brightness='0.6*({fl})':contrast='1-0.3*({fl})':eval=frame[c_fl]")
@@ -48,7 +50,8 @@ f.append(f"[{prev}]format=yuv420p,eq=brightness='0.6*({fl})':contrast='1-0.3*({f
 gl = '+'.join([f'between(t,{c-0.07},{c+0.12})' for c in cortes])
 f.append(f"[c_fl]rgbashift=rh=10:bh=-10:gv=4:enable='{gl}',format=yuv420p[out]")
 au = entrada('-i', f'{T}/sonido.wav')
-cmd = ['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', ';'.join(f), '-map', '[out]', '-map', f'{au}:a', '-t', f'{TOTAL}',
+f.append(f'[{au}:a]loudnorm=I=-16:TP=-2:LRA=11,aresample=48000[aout]')
+cmd = ['ffmpeg', '-v', 'error', '-y', *ins, '-filter_complex', ';'.join(f), '-map', '[out]', '-map', '[aout]', '-t', f'{TOTAL}',
        '-r', '30', '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-profile:v', 'high', '-pix_fmt', 'yuv420p',
        '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', f'{D}/historia-3d.mp4']
 subprocess.run(cmd, check=True)
