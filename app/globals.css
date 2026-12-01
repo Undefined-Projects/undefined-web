@@ -1317,3 +1317,6 @@ html.embebido .indice-evento { top: 0; }
   .sala dd { font-size: 13px; }
   .sala div { padding: 10px; }
 }
+.contact-card--link { transition: border-color 120ms linear, box-shadow 120ms linear; }
+.contact-card--link:hover, .contact-card--link:focus-visible { border-color: var(--phos); box-shadow: 0 0 18px rgba(250, 57, 186, 0.35); }
+.contact-accion { margin-top: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--verde, #3ddc97); }

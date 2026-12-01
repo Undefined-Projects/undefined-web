@@ -13,7 +13,11 @@ export default async function Page() {
       <div className="grid-contact">
         <div className="stack">
           <a className="card card--glass contact-card" href={`mailto:${s.correo}`}><span className="mono muted">Correo</span><strong>{s.correo}</strong></a>
-          {s.whatsapp && <div className="card card--glass contact-card"><span className="mono muted">WhatsApp</span><strong>{s.whatsapp}</strong></div>}
+          {s.whatsapp && (
+            <a className="card card--glass contact-card contact-card--link" href={`https://wa.me/${s.whatsapp.replace(/\D/g, '')}?text=${encodeURIComponent('Hola, Undefined. Les escribo desde su página web.')}`} target="_blank" rel="noreferrer">
+              <span className="mono muted">WhatsApp</span><strong>{s.whatsapp}</strong><span className="mono contact-accion">Enviar mensaje ↗</span>
+            </a>
+          )}
           <div className="card card--glass contact-card contact-card--grow">
             <span className="mono muted">Redes</span>
             <div className="pills">{redes.map(([n, u]) => <a key={n} className="btn btn--outline-light" href={u} target="_blank" rel="noreferrer">{n}</a>)}</div>
