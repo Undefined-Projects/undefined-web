@@ -5,7 +5,7 @@ import { Mundo3D, type Habitante } from '@/components/Mundo3D';
 import type { EquipoHM } from '@/lib/mundo3d/isla-hm';
 import { getSitio } from '@/lib/content';
 import { publicClient } from '@/lib/supabase/public';
-import { OBJETOS, RETRATOS } from '@/lib/mundo3d/mapa';
+import { CUPO_COMUNIDAD, OBJETOS } from '@/lib/mundo3d/mapa';
 
 export const metadata: Metadata = {
   title: 'Undefined 3D World',
@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 };
 export const revalidate = 600;
 
-/** Quienes aparecen en la plaza: perfiles visibles, primero los que tienen avatar. */
+/** Quienes aparecen en el mundo (planta baja del faro e isla de la Comunidad): perfiles visibles, primero los que tienen avatar. */
 async function getHabitantes(): Promise<Habitante[]> {
   const { data } = await publicClient().from('perfiles').select('usuario, avatar').eq('en_mundo', true)
-    .order('avatar', { ascending: true, nullsFirst: false }).order('creado_en', { ascending: false }).limit(RETRATOS.length);
+    .order('avatar', { ascending: true, nullsFirst: false }).order('creado_en', { ascending: false }).limit(CUPO_COMUNIDAD);
   return (data ?? []).map((p) => ({ u: p.usuario, av: p.avatar }));
 }
 

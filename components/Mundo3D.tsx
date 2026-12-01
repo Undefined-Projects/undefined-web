@@ -17,11 +17,11 @@ import { useStage } from './Stage';
 import { PixelAvatar } from './PixelAvatar';
 import { createClient } from '@/lib/supabase/client';
 import { PALETA } from '@/lib/avatar';
-import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, rnd, type Tex } from '@/lib/mundo3d/texturas';
+import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, retratoPoste, rnd, type Tex } from '@/lib/mundo3d/texturas';
 import { crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
-  ANCHO_PUERTA, MURO, PILARES, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
+  ANCHO_PUERTA, MURO, PILARES, PUERTA_BALCON, puestoComunidad, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
 } from '@/lib/mundo3d/mapa';
 
 const W = 320;
@@ -56,13 +56,13 @@ const FARO_LUZ_Z = 14.35; // centro de la linterna (para el halo)
 const FRANJA = 2.15;      // alto de cada franja roja o blanca
 const RGB = (r: number, g: number, b: number) => (0xff000000 | (Math.max(0, Math.min(255, b | 0)) << 16) | (Math.max(0, Math.min(255, g | 0)) << 8) | Math.max(0, Math.min(255, r | 0))) >>> 0;   // cuánto se puede mirar hacia abajo (desde el balcón se ve el islote)
 
-// Celdas del islote: 0 mar · 1 interior/puerta · 2 roca · 3 muelle · 4 muro · 5 plaza del HackMeThon · 6 puente
+// Celdas del islote: 0 mar · 1 interior/puerta · 2 roca · 3 muelle · 4 muro · 5 plaza del HackMeThon · 6 puente · 7 plaza de la Comunidad
 const TIPO = new Uint8Array(ANCHO * ALTO);
 for (let y = 0; y < ALTO; y++) for (let x = 0; x < ANCHO; x++) {
   const c = MAPA[y][x];
-  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : c === 'h' ? 5 : c === 'p' ? 6 : 4;
+  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : c === 'h' ? 5 : c === 'p' ? 6 : c === 'k' ? 7 : 4;
 }
-const SUELO_CHAR = ['~', '.', 'r', 'd', '', 'h', 'p'];
+const SUELO_CHAR = ['~', '.', 'r', 'd', '', 'h', 'p', 'k'];
 const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8, H: 3.4, A: 2.6, L: 1.7 };
 /** Qué remate (número de edición) lleva cada pilar, por celda. */
 const TOPE_PILAR = new Map(Object.entries(PILARES).map(([k, p]) => [p.y * ANCHO + p.x, k]));
@@ -167,6 +167,11 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       ...comunidad.slice(0, RETRATOS.length).map((h, i) => ({
         tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `r-${h.u}`, x: RETRATOS[i][0], y: RETRATOS[i][1], tex: retrato(h.av, PALETA), escala: 0.42, alto: -0.06, solido: 0, usuario: h.u,
       })),
+      // Isla de la Comunidad: un retrato de pie por persona.
+      ...comunidad.flatMap((h, i) => {
+        const p = puestoComunidad(i);
+        return p ? [{ tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `rc-${h.u}`, x: p.x, y: p.y, tex: retratoPoste(h.av, PALETA), escala: 0.8, alto: 0.1, solido: 0.18, usuario: h.u }] : [];
+      }),
       { tipo: 'lampara', nivel: 'linterna', id: 'lampara', x: CX, y: CY, tex: lamparas[4], escala: 1.35, alto: -0.17, solido: 0 },
     ];
     const muro = new Map<number, Tex>();
@@ -938,12 +943,12 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       for (let i = -3; i <= 3; i++) if (Math.abs(i) > 1) { buf[(H / 2) * W + W / 2 + i] = 0xffba39fa; buf[(H / 2 + i) * W + W / 2] = 0xffba39fa; }
       // ── Minimapa (en el islote)
       if (s.mapa && s.nivel === 'isla') {
-        const e = 2, ox = W - ANCHO * e - 6, oy = 6;
+        const e = 1, ox = W - ANCHO * e - 6, oy = 6; // 1 pixel por celda: el mapa ya es de 96×64
         for (let my = 0; my < ALTO; my++) for (let mx = 0; mx < ANCHO; mx++) {
           const tp = TIPO[my * ANCHO + mx];
           for (let j = 0; j < e; j++) for (let i = 0; i < e; i++) {
             const k = (oy + my * e + j) * W + ox + mx * e + i;
-            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 || tp === 6 ? 0xff2a2c4a : tp === 5 ? 0xff5a2a6a : 0xff46333a;
+            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 || tp === 6 ? 0xff2a2c4a : tp === 5 ? 0xff5a2a6a : tp === 7 ? 0xff6a3a2a : 0xff46333a;
           }
         }
         const punto = (x: number, y: number, c: number, r = 1) => {

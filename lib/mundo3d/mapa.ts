@@ -1,7 +1,8 @@
 /**
  * El faro perdido: un islote en medio del océano, con el faro al centro y un muelle al sur.
  * Al este, cruzando un puente, la isla del HackMeThon con los pilares de cada edición.
- * El mapa se genera en código (96×48). Cada celda es un carácter:
+ * Al sureste, por un puente que sale del muelle, la isla de la Comunidad con el retrato de cada persona.
+ * El mapa se genera en código (96×64). Cada celda es un carácter:
  *
  *   Suelos (se camina)          Paredes                       No se camina
  *   .  piso del faro (techo)    F  muro exterior del faro     ~  mar (y todo lo que queda fuera del mapa)
@@ -10,12 +11,14 @@
  *   p  puente de madera         R  peñasco
  *   h  plaza de la isla del     E  escalera de caracol (centro)
  *      HackMeThon               H  pilar de una edición del HackMeThon
+ *   k  plaza de la isla de la
+ *      Comunidad
  *                               A  poste del arco de entrada a la isla
  *                               L  muro con los logos de los equipos
  *   P  puerta (se cruza abajo; arriba sigue el muro del faro)
  */
 export const ANCHO = 96;
-export const ALTO = 48;
+export const ALTO = 64;
 export const CX = 24;
 export const CY = 24;
 
@@ -32,6 +35,26 @@ export const LUGAR_HM1 = { x: 78, y: 21 };
 /** Arco de entrada (dos postes a los lados del puente) y muro de los equipos (al norte, detrás del podio). */
 const ARCO: [number, number][] = [[59, 22], [59, 25]];
 export const MURO = { x0: 67, x1: 73, y: 15 };
+
+/** Isla de la Comunidad: al sureste del faro, con un retrato de pie por persona en anillos alrededor del tablero. */
+export const COM = { x: 47, y: 53 };
+const radioCom = (a: number) => 9.6 + 0.7 * Math.sin(3 * a + 0.6) + 0.4 * Math.sin(7 * a + 2.1);
+const R_PLAZA_COM = 8.3;
+/** Anillos de retratos: [radio, cuántos caben]. */
+const ANILLOS_COM: [number, number][] = [[2.7, 9], [4.3, 15], [5.9, 21], [7.4, 27]];
+export const CUPO_COMUNIDAD = ANILLOS_COM.reduce((s, [, n]) => s + n, 0);
+/** Dónde va el retrato número i (y hacia dónde mira: al centro). */
+export function puestoComunidad(i: number): { x: number; y: number } | null {
+  let base = 0;
+  for (const [r, n] of ANILLOS_COM) {
+    if (i < base + n) {
+      const a = ((i - base) / n) * Math.PI * 2 + r * 0.7 - Math.PI / 2;
+      return { x: COM.x + Math.cos(a) * r, y: COM.y + Math.sin(a) * r };
+    }
+    base += n;
+  }
+  return null;
+}
 
 function generar(): string[] {
   const filas: string[][] = [];
@@ -50,6 +73,11 @@ function generar(): string[] {
         const hx = x + 0.5 - HM.x, hy = y + 0.5 - HM.y, hd = Math.hypot(hx, hy);
         if (hd < R_PLAZA) c = 'h';
         else if (hd < radioHM(Math.atan2(hy, hx))) c = 'r';
+        else {
+          const kx = x + 0.5 - COM.x, ky = y + 0.5 - COM.y, kd = Math.hypot(kx, ky);
+          if (kd < R_PLAZA_COM) c = 'k';
+          else if (kd < radioCom(Math.atan2(ky, kx))) c = 'r';
+        }
       }
       // Ventanas al este, oeste y norte (en los dos anillos del muro).
       if ((c === 'I' || c === 'F') && (Math.abs(dy) < 0.8 || (Math.abs(dx) < 0.8 && dy < 0))) c = 'V';
@@ -66,6 +94,8 @@ function generar(): string[] {
   for (let y = CY + 6; y < CY + 22; y++) for (const x of [CX - 1, CX]) if (filas[y][x] === '~' || filas[y][x] === 'r') filas[y][x] = 'd';
   // Puente de madera del islote del faro a la isla del HackMeThon (cruza el mar hacia el este).
   for (let x = CX + 5; x < HM.x; x++) for (const y of [CY - 1, CY]) if (filas[y][x] === '~') filas[y][x] = 'p';
+  // Puente del muelle a la isla de la Comunidad (sale hacia el este, cerca de la punta del muelle).
+  for (const y of [CY + 19, CY + 20]) for (let x = CX + 1; x < COM.x && filas[y][x] === '~'; x++) filas[y][x] = 'p'; // hasta tocar la isla
   // Pilares de las ediciones.
   for (const { x, y } of Object.values(PILARES)) filas[y][x] = 'H';
   for (const [x, y] of ARCO) filas[y][x] = 'A';
@@ -84,7 +114,7 @@ export const celda = (x: number, y: number) => {
 };
 export const ES_PARED = new Set(['F', 'I', 'V', 'R', 'E', 'H', 'A', 'L']);
 export const esPared = (x: number, y: number) => ES_PARED.has(celda(x, y));
-export const caminable = (x: number, y: number) => '.rdPhp'.includes(celda(x, y));
+export const caminable = (x: number, y: number) => '.rdPhpk'.includes(celda(x, y));
 export const bajoTecho = (x: number, y: number) => '.P'.includes(celda(x, y));
 
 /** Celdas de mar que tocan tierra: ahí rompe la espuma. */
@@ -105,7 +135,8 @@ export const zonaEn = (x: number, y: number) => {
   if (c === '.') return 'Faro · planta baja';
   if (c === 'P') return 'Puerta del faro';
   if (c === 'd') return 'Muelle';
-  if (c === 'p') return 'Puente al HackMeThon';
+  if (c === 'p') return y > CY + 8 ? 'Puente a la Comunidad' : 'Puente al HackMeThon';
+  if (Math.hypot(x - COM.x, y - COM.y) < 11) return 'Isla de la Comunidad';
   if (Math.hypot(x - HM.x, y - HM.y) < 13) return 'Isla del HackMeThon';
   return 'Islote';
 };
@@ -292,6 +323,17 @@ export const OBJETOS: Objeto[] = [
       titulo: 'HackMeThon 2.0',
       renglones: ['The Anatomy of a Machine', '28 nov 2026 · Auditorio MENLO', '107 participantes · 34 equipos', '1.º PHYTONES · 2.º Lostilines', '3.º La Orden del Fénix'],
     },
+  },
+  // ═══ Isla de la Comunidad ═══ (los retratos de cada persona se agregan en Mundo3D, con los perfiles públicos)
+  {
+    id: 'comunidad-isla', nivel: 'isla', x: COM.x, y: COM.y, sprite: 'tablero', lejos: 14, solido: 0.35,
+    etiqueta: 'el tablero · Comunidad', href: '/comunidad',
+    info: { titulo: 'La Comunidad', renglones: ['Cada retrato es alguien de Undefined, con su avatar de pixeles.', 'Acércate a uno para ver su perfil.'] },
+  },
+  {
+    id: 'registro-isla', nivel: 'isla', x: COM.x - 4.4, y: CY + 22.6, sprite: 'registro', lejos: 9,
+    etiqueta: 'el registro · Crea tu cuenta', href: '/registro?next=/3d',
+    info: { titulo: 'Forma parte', renglones: ['Crea tu cuenta, diseña tu avatar de pixeles', 'y tu retrato aparecerá en esta isla.'] },
   },
   { id: 'instagram', nivel: 'isla', x: CX + 0.75, y: CY + 17.5, etiqueta: 'el letrero · Instagram @undefinedcuu', href: 'https://www.instagram.com/undefinedcuu/', externo: true, sprite: 'letrero' },
 ];

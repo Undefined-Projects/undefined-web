@@ -269,6 +269,31 @@ export function retrato(avatar: string | null, paleta: readonly (string | null)[
   return t;
 }
 
+/** Retrato de pie (isla de la Comunidad): el avatar 16×16 en un marco sobre un poste. */
+export function retratoPoste(avatar: string | null, paleta: readonly (string | null)[]) {
+  const { t, rect, borde } = lienzo(0, true);
+  rect(30, 40, 4, 22, P.maderaOsc); rect(31, 40, 1, 22, P.madera);
+  rect(22, 60, 20, 4, P.piedraClara);
+  rect(14, 2, 36, 38, P.screen3);
+  borde(12, 0, 40, 42, P.phosOsc); borde(13, 1, 38, 40, P.phos); borde(14, 2, 36, 38, P.screen);
+  if (avatar && /^[0-9a-f]{256}$/.test(avatar)) {
+    for (let i = 0; i < 256; i++) {
+      const c = paleta[parseInt(avatar[i], 16)];
+      if (c) rect(16 + (i % 16) * 2, 5 + Math.floor(i / 16) * 2, 2, 2, hex(c));
+    }
+  } else {
+    rect(27, 9, 10, 10, P.piedraClara); rect(21, 22, 22, 14, P.piedraClara); // silueta
+  }
+  return t;
+}
+/** Plaza de la Comunidad: losas con juntas azules. */
+function plazaCom() {
+  const { t, rect } = lienzo(hex('#231f36'));
+  for (let y = 0; y < T; y += 32) for (let x = 0; x < T; x += 32) { rect(x, y, 32, 1, P.blueOsc); rect(x, y, 1, 32, P.blueOsc); }
+  ruido(t, 91, 0.1);
+  return t;
+}
+
 /** Linterna en la punta del faro: cristales con marco; encendida brilla en ámbar y blanco. */
 function linterna(encendida: boolean) {
   const { t, rect } = lienzo(P.screen);
@@ -432,7 +457,7 @@ export function crearTexturas() {
     paredes: { F: faro(), I: interior(), V: ventana(), R: penasco(), E: escalera(), H: pilar() } as Record<string, Tex>,
     /** Remate de cada pilar, con el número de su edición. */
     pilarTope: { hm2: pilarTope('2.0') } as Record<string, Tex>,
-    suelos: { '.': pisoFaro(), r: rocaSuelo(), d: muelle(), h: plaza(), p: puente() } as Record<string, Tex>,
+    suelos: { '.': pisoFaro(), r: rocaSuelo(), d: muelle(), h: plaza(), p: puente(), k: plazaCom() } as Record<string, Tex>,
     techo: techo(),
     cielo: cielo(),
     linterna: linterna(false),
