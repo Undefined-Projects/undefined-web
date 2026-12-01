@@ -60,7 +60,7 @@ export function MenuBar() {
 
   return (
     <header className="menubar">
-      <SectionLink href="/" className="menubar-sys" aria-label="Undefined, inicio">UNDEFINED<span>.SYS</span></SectionLink>
+      <SectionLink href="/" className="menubar-sys" aria-label="Undefined, inicio">UNDEFINED<span>.SAS</span></SectionLink>
       <nav className="menubar-opts" aria-label="Secciones">{enlaces}</nav>
       <div className="menubar-menu" ref={menu}>
         <button type="button" className="menubar-boton" aria-expanded={abierto} aria-controls="menu-movil" onClick={() => setAbierto((v) => !v)}>

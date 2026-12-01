@@ -45,7 +45,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ folio: s
   page.drawRectangle({ x: 28, y: 28, width: W - 56, height: H - 56, borderColor: ROSA, borderWidth: 3 });
   page.drawRectangle({ x: 28, y: H - 64, width: W - 56, height: 36, color: ROSA });
   for (let y = H - 62; y < H - 28; y += 3) page.drawLine({ start: { x: 28, y }, end: { x: W - 28, y }, thickness: 0.6, color: rgb(0.8, 0.15, 0.58) });
-  page.drawText(`UNDEFINED.SYS  ·  CONSTANCIA DE ${ev.tipo === 'taller' ? 'ASISTENCIA' : 'PARTICIPACIÓN'}`, { x: 48, y: H - 51, size: 12, font: mono, color: TINTA });
+  page.drawText(`UNDEFINED.SAS  ·  CONSTANCIA DE ${ev.tipo === 'taller' ? 'ASISTENCIA' : 'PARTICIPACIÓN'}`, { x: 48, y: H - 51, size: 12, font: mono, color: TINTA });
   page.drawText(`FOLIO ${m.id.slice(0, 8).toUpperCase()}`, { x: W - 48 - mono.widthOfTextAtSize(`FOLIO ${m.id.slice(0, 8).toUpperCase()}`, 12), y: H - 51, size: 12, font: mono, color: TINTA });
 
   centro('Undefined otorga la presente constancia a', H - 150, sansR, 15, GRIS);
