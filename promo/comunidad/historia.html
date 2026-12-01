@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap">
+<style>
+:root{ --screen:#0a070c; --phos:#fa39ba; --hi:#ffd3ee; --soft:#ddb0cd; --dim:#b0559b; --osc:#5a1a4c; --blue:#21498e; --blue-hi:#4f86ee; --verde:#3ddc97; --mueble:#030205;
+  --rayas:repeating-linear-gradient(to bottom,rgba(0,0,0,.30) 0 1px,rgba(0,0,0,0) 1px 3px);
+  --px:"Silkscreen",monospace; --mono:"IBM Plex Mono",monospace; }
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:1080px;height:1920px;background:var(--mueble);overflow:hidden}
+#c{position:relative;width:1080px;height:1920px;background:var(--mueble);color:var(--phos)}
+#vidrio{position:absolute;left:24px;top:24px;right:24px;bottom:24px;background:var(--screen);border:3px solid var(--phos);overflow:hidden;
+  background-image:radial-gradient(60% 40% at 50% 52%,rgba(163,33,152,.22),transparent 70%),radial-gradient(50% 30% at 85% 12%,rgba(250,57,186,.14),transparent 70%),radial-gradient(45% 30% at 10% 90%,rgba(33,73,142,.22),transparent 70%)}
+/* retícula de pistas, como la placa del sitio */
+#pistas{position:absolute;inset:0;opacity:.16}
+#barra{position:absolute;left:0;top:0;right:0;height:58px;display:flex;align-items:center;gap:18px;padding:0 20px 0 0;background-color:var(--phos);background-image:var(--rayas);color:var(--screen);font:400 24px var(--px);letter-spacing:2px;z-index:6}
+#barra .esq{width:58px;height:58px;background:var(--hi);position:relative;flex:none;border-right:6px solid var(--screen)}
+#barra .esq::after{content:"";position:absolute;inset:0;background:linear-gradient(135deg,transparent 42%,var(--screen) 42% 58%,transparent 58%)}
+#barra .der{margin-left:auto}
+.lbl{position:absolute;font:400 22px/1.5 var(--px);letter-spacing:3px;z-index:6}
+#titulo{position:absolute;left:70px;right:60px;top:300px;z-index:6}
+#titulo h1{font:700 104px/1 var(--px);letter-spacing:-1px;white-space:nowrap;color:var(--hi);text-transform:uppercase;
+  text-shadow:7px 7px 0 var(--blue),0 0 26px rgba(250,57,186,.75),0 0 4px rgba(255,211,238,.9)}
+#titulo h1 span{color:var(--phos)}
+#titulo p{margin-top:36px;font:500 36px/1.38 var(--mono);color:var(--soft);max-width:880px}
+#titulo p b{color:var(--hi);font-weight:700}
+#red{position:absolute;left:0;right:0;top:830px;height:590px;z-index:4}
+#pasos{position:absolute;left:70px;right:70px;top:1436px;display:grid;grid-template-columns:1fr 1fr;gap:16px 22px;z-index:6}
+.paso{display:flex;align-items:center;gap:16px;border:2px solid var(--osc);background:rgba(10,7,12,.82);padding:14px 16px}
+.paso .n{flex:none;width:52px;height:52px;display:grid;place-items:center;background-color:var(--phos);background-image:var(--rayas);color:var(--screen);font:700 26px var(--px)}
+.paso .t{font:600 26px/1.2 var(--mono);color:var(--hi);white-space:nowrap}
+.key{position:absolute;left:70px;right:70px;top:1640px;height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background-color:var(--phos);background-image:var(--rayas);color:var(--screen);box-shadow:10px 10px 0 var(--blue),0 0 40px rgba(250,57,186,.55);z-index:6}
+.key b{font:700 50px/1 var(--mono);letter-spacing:0}
+.key small{font:700 20px var(--mono);letter-spacing:4px}
+#oia{position:absolute;left:0;right:0;bottom:0;height:52px;border-top:1px solid rgba(250,57,186,.4);display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:400 20px var(--px);letter-spacing:2px;color:var(--soft);background:var(--screen);z-index:6}
+#oia b{font-weight:400;color:var(--phos)}
+#oia .ok::before{content:"";display:inline-block;width:12px;height:12px;margin-right:10px;background:var(--verde);box-shadow:0 0 10px var(--verde)}
+#tubo{position:absolute;inset:0;pointer-events:none;background:var(--rayas);mix-blend-mode:multiply;z-index:7}
+#vin{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 140px rgba(0,0,0,.85);z-index:8}
+</style></head>
+<body><div id="c"><div id="vidrio">
+  <svg id="pistas" width="1032" height="1872"></svg>
+  <div id="barra"><span class="esq"></span><span>UNDEFINED.SAS</span><span style="opacity:.6">·</span><span>PANEL NET</span><span class="der">COMUNIDAD</span></div>
+
+  <p class="lbl" style="left:70px;top:230px;color:var(--dim)">// INVITACIÓN ABIERTA · <span style="color:var(--verde)">NODO NUEVO</span></p>
+  <div id="titulo">
+    <h1>Forma<br>parte de<br><span>Undefined</span></h1>
+    <p>Crea tu cuenta, diseña tu <b>avatar de pixeles</b> y aparece en el <b>mundo de la comunidad</b>.</p>
+  </div>
+
+  <svg id="red" width="1032" height="590"></svg>
+  <p class="lbl" style="left:70px;top:1396px;color:var(--dim);font-size:18px">FIG. 1 · LA RED · <span style="color:var(--blue-hi)">CADA PUNTO ES ALGUIEN</span></p>
+
+  <div id="pasos">
+    <div class="paso"><span class="n">01</span><span class="t">Crea tu cuenta</span></div>
+    <div class="paso"><span class="n">02</span><span class="t">Diseña tu avatar</span></div>
+    <div class="paso"><span class="n">03</span><span class="t">Sal en el 3D World</span></div>
+    <div class="paso"><span class="n">04</span><span class="t">Entra a los eventos</span></div>
+  </div>
+  <div class="key"><b>undefinedclub.org/registro</b><small>ENLACE EN NUESTRO PERFIL</small></div>
+
+  <div id="oia"><span class="ok">EN LÍNEA</span><span><b>@UNDEFINEDCUU</b></span><span>DEFINED YOUR UNDEFINED</span></div>
+  <div id="tubo"></div><div id="vin"></div>
+</div></div>
+<script>
+const NS='http://www.w3.org/2000/svg', el=(t,a,p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.appendChild(e);return e};
+let s=20261201; const rnd=()=>((s=(s*1664525+1013904223)>>>0)/4294967296);
+const PAL=[null,'#0F0C2A','#FFFFFF','#8A8AA3','#E8457E','#FF8DB4','#6A2F9A','#3E7FC1','#2E3F9E','#FFD166','#F4A261','#E63946','#2A9D8F','#8AC926','#F1C27D','#8D5524'];
+// Avatar simétrico de 16×16 (mismo formato que los de la comunidad).
+function avatar(){const cs=[4,5,6,7,8,9,10,11,12,13],a=cs[(rnd()*cs.length)|0],b=cs[(rnd()*cs.length)|0],px=Array(256).fill(0);
+  for(let y=2;y<14;y++)for(let x=2;x<8;x++){const v=rnd(),c=v<.45?a:v<.58?b:0;px[y*16+x]=c;px[y*16+15-x]=c}
+  const ey=5+((rnd()*3)|0),ex=4+((rnd()*2)|0);for(const x of[ex,15-ex]){px[ey*16+x]=2;px[(ey+1)*16+x]=1}return px}
+
+// Pistas de circuito en todo el vidrio (45° y 90°)
+const pi=document.getElementById('pistas');
+for(let i=0;i<46;i++){const x=(rnd()*1032)|0,y=(rnd()*1872)|0,l=60+rnd()*200,d=rnd()<.5;
+  const p=d?`M${x} ${y}h${l}l40 40h${l*.6}`:`M${x} ${y}v${l}l40 40v${l*.5}`;el('path',{d:p,stroke:'#fa39ba','stroke-width':2,fill:'none'},pi);
+  el('rect',{x:x-5,y:y-5,width:10,height:10,fill:'#fa39ba'},pi)}
+
+// La red: nodos con avatar unidos por enlaces, y al centro el lugar vacío para ti.
+const red=document.getElementById('red'), W=1032, H=590, cx=W/2, cy=295;
+const defs=el('defs',{},red);
+const nodos=[]; const anillos=[[215,7,48],[345,10,40],[470,11,32]];
+// Anillos elípticos; se descarta el nodo que se enciman con otro o con el lugar del centro.
+anillos.forEach(([r,n,t],j)=>{for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+j*.45+.3;const x=cx+Math.cos(a)*r*1.02,y=cy+Math.sin(a)*r*.56;
+  if(y<t+14||y>H-t-14||x<t+14||x>W-t-14)continue;
+  if(Math.hypot((x-cx)/1,(y-cy)/1)<118+t+12)continue;
+  if(Math.abs(x-cx)<100+t&&y>cy+90&&y<cy+175+t)continue; // la etiqueta @TÚ
+  if(nodos.some(m=>Math.hypot(m.x-x,m.y-y)<m.t+t+22))continue;
+  nodos.push({x,y,t,j})}});
+// enlaces: cada nodo con sus dos vecinos más cercanos y algunos con el centro
+const g=el('g',{},red);
+nodos.forEach((n,i)=>{const cerca=nodos.map((m,k)=>[k,Math.hypot(m.x-n.x,m.y-n.y)]).filter(([k])=>k!==i).sort((a,b)=>a[1]-b[1]).slice(0,2);
+  cerca.forEach(([k])=>{if(k>i)el('line',{x1:n.x,y1:n.y,x2:nodos[k].x,y2:nodos[k].y,stroke:'#b0559b','stroke-width':2,'stroke-opacity':.55},g)});
+  if(n.j===0||n.j===1&&nodos.indexOf(n)%3===0)el('line',{x1:n.x,y1:n.y,x2:cx,y2:cy,stroke:'#fa39ba','stroke-width':3,'stroke-dasharray':'10 8','stroke-opacity':.9},g)});
+nodos.forEach((n,i)=>{const r=n.t,id='c'+i;const cp=el('clipPath',{id},defs);el('circle',{cx:n.x,cy:n.y,r},cp);
+  el('circle',{cx:n.x,cy:n.y,r:r+6,fill:'#0a070c',stroke:['#fa39ba','#4f86ee','#d946ef'][i%3],'stroke-width':4},red);
+  const av=avatar(),e=(r*2)/16,gg=el('g',{'clip-path':`url(#${id})`},red);el('rect',{x:n.x-r,y:n.y-r,width:r*2,height:r*2,fill:'#1a0e20'},gg);
+  av.forEach((c,k)=>{if(c)el('rect',{x:n.x-r+(k%16)*e,y:n.y-r+((k/16)|0)*e,width:e+.4,height:e+.4,fill:PAL[c]},gg)})});
+// el lugar para ti
+el('circle',{cx,cy,r:118,fill:'rgba(250,57,186,.10)'},red);
+el('circle',{cx,cy,r:96,fill:'#0a070c',stroke:'#ffd3ee','stroke-width':5,'stroke-dasharray':'16 10'},red);
+const q=el('text',{x:cx,y:cy+30,'text-anchor':'middle',fill:'#fa39ba','font-family':'Silkscreen','font-size':96,'font-weight':700},red);q.textContent='?';
+const yo=el('g',{},red);el('rect',{x:cx-86,y:cy+108,width:172,height:48,fill:'#fa39ba'},yo);
+const t=el('text',{x:cx,y:cy+141,'text-anchor':'middle',fill:'#0a070c','font-family':'Silkscreen','font-size':28,'font-weight':700},yo);t.textContent='@TÚ';
+</script>
+</body></html>
