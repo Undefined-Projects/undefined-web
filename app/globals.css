@@ -1225,4 +1225,3 @@ html.embebido .indice-evento { top: 0; }
 .hero-avatares svg { flex: none; }
 .hero-avatares svg { border: 1px solid var(--rule); background: rgba(0, 0, 0, 0.35); }
 .hero-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
-.hero-slide--comunidad .hero-bottom b { font-family: var(--f-mono); color: var(--phos-hi); }

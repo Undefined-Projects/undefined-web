@@ -18,8 +18,8 @@ export type HeroEvent = {
 /** Un evento ya pasado con su resumen (fotos, podio, crónica). */
 export type HeroResumen = { slug: string; nombre: string; subtitulo?: string | null; imagen?: string | null; ilustracion?: boolean; fecha: string; cifras: [string, string][] };
 
-/** Invitación a la comunidad: cuántas personas hay y algunos de sus avatares. */
-export type HeroComunidad = { total: number; avatares: { usuario: string; avatar: string | null }[] };
+/** Invitación a la comunidad: algunos avatares de quienes ya están. */
+export type HeroComunidad = { avatares: { usuario: string; avatar: string | null }[] };
 
 type Props = { tagline: string; comunidad: HeroComunidad; eventos: HeroEvent[]; resumen?: HeroResumen | null; intervalo?: number };
 
@@ -76,7 +76,7 @@ export function HeroCarousel({ tagline, comunidad, eventos, resumen, intervalo =
             )}
           </div>
           <div className="hero-bottom">
-            <p>Crea tu cuenta, diseña tu avatar de pixel y aparece en el mundo de la comunidad. Con ella te inscribes a los eventos y guardas tus resultados y constancias.{comunidad.total > 0 && <> Ya somos <b>{comunidad.total}</b>.</>}</p>
+            <p>Crea tu cuenta, diseña tu avatar de pixel y aparece en el mundo de la comunidad. Con ella te inscribes a los eventos y guardas tus resultados y constancias.</p>
             <div className="hero-acciones">
               <SectionLink className="btn btn--accent" href="/registro?next=/comunidad">Crear mi cuenta →</SectionLink>
               <SectionLink className="btn btn--outline-light" href="/comunidad">Ver la comunidad</SectionLink>

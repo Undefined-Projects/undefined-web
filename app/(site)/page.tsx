@@ -18,11 +18,11 @@ export default async function Home() {
   const [sitio, nosotros, mision, eventos, equipo, aliados, hm2] = await Promise.all([
     getSitio(), getNosotros(), getMision(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
   ]);
-  // Pantalla de comunidad del carrusel: algunos avatares públicos y cuántas personas hay en el mundo.
-  const { data: gente, count: enComunidad } = await publicClient().from('perfiles')
-    .select('usuario, avatar', { count: 'exact' }).eq('en_mundo', true).not('avatar', 'is', null)
+  // Pantalla de comunidad del carrusel: algunos avatares públicos.
+  const { data: gente } = await publicClient().from('perfiles')
+    .select('usuario, avatar').eq('en_mundo', true).not('avatar', 'is', null)
     .order('creado_en', { ascending: false }).limit(12);
-  const comunidad = { total: enComunidad ?? 0, avatares: (gente ?? []).map((g) => ({ usuario: g.usuario, avatar: g.avatar })) };
+  const comunidad = { avatares: (gente ?? []).map((g) => ({ usuario: g.usuario, avatar: g.avatar })) };
   // Acceso directo al resumen del HackMeThon 2.0 (tercera pantalla del carrusel).
   const hm2c = leerContenido(hm2?.contenido);
   const resumen = hm2 && hm2.estado === 'finalizada' ? {
