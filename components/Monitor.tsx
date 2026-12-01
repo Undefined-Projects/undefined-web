@@ -10,6 +10,8 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { SECTIONS, sectionIndexOf } from '@/lib/sections';
 import { SectionLink } from './SectionLink';
+import { createClient } from '@/lib/supabase/client';
+import { rutaDeVisita } from '@/lib/visitas';
 import { AccountChip } from './AccountChip';
 
 export function Crt() {
@@ -84,10 +86,35 @@ function useReloj() {
   return t;
 }
 
+/**
+ * Contador de visitas: suma una visita por página y por sesión del navegador (recargar no cuenta doble)
+ * y muestra el total del sitio. No guarda nada de la persona: solo la ruta y el día.
+ */
+function useVisitas(pathname: string) {
+  const [total, setTotal] = useState<number | null>(null);
+  useEffect(() => {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || window.self !== window.top) return; // las páginas dentro del 3D World no cuentan doble
+    const ruta = rutaDeVisita(pathname);
+    let contar = false;
+    if (ruta && !/bot|crawl|spider|preview|headless/i.test(navigator.userAgent)) {
+      try {
+        const vistas: string[] = JSON.parse(sessionStorage.getItem('uc-visitas') ?? '[]');
+        if (!vistas.includes(ruta)) { contar = true; sessionStorage.setItem('uc-visitas', JSON.stringify([...vistas, ruta].slice(-60))); }
+      } catch { contar = true; }
+    }
+    let vivo = true;
+    createClient().rpc('registrar_visita', { p_ruta: ruta ?? '/', p_contar: contar })
+      .then(({ data }) => { if (vivo && typeof data === 'number') setTotal(data); });
+    return () => { vivo = false; };
+  }, [pathname]);
+  return total;
+}
+
 export function StatusBar() {
   const pathname = usePathname();
   const i = sectionIndexOf(pathname);
   const reloj = useReloj();
+  const visitas = useVisitas(pathname);
   const panel = i >= 0 ? `Panel ${SECTIONS[i].num} · ${SECTIONS[i].title}` : pathname.split('/').filter(Boolean)[0]?.toUpperCase() ?? '';
   return (
     <footer className="oia" aria-label="Barra de estado">
@@ -95,6 +122,7 @@ export function StatusBar() {
       <span className="oia-celda oia-panel">{panel}</span>
       <span className="oia-celda oia-ruta">{pathname}</span>
       <span className="oia-celda oia-reloj">{reloj || '--:--:--'} CUU</span>
+      <span className="oia-celda oia-visitas" title="Visitas al sitio">Visitas <b>{visitas === null ? '······' : String(visitas).padStart(6, '0')}</b></span>
       <span className="oia-celda oia-pos">{i >= 0 ? `${String(i + 1).padStart(3, '0')}/${String(SECTIONS.length).padStart(3, '0')}` : '---/---'}</span>
     </footer>
   );

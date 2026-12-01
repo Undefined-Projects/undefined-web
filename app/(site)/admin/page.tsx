@@ -8,13 +8,18 @@ import { ESTADOS, TIPOS, TIPOS_PLURAL, type TipoEvento } from '@/lib/eventos';
 import { crearEvento } from '@/lib/actions/admin';
 import { fechaCorta } from '@/lib/hora';
 import { headHack } from '@/lib/heads';
+import { VisitasAdmin } from '@/components/VisitasAdmin';
 
 export const metadata: Metadata = { title: 'Organizadores', robots: { index: false } };
 
 export default async function Page() {
   await requireAdmin();
   const supabase = await createClient();
-  const { data: eventos } = await supabase.from('eventos').select('*').order('inicia_en', { ascending: false, nullsFirst: true });
+  const [{ data: eventos }, { data: visitas }] = await Promise.all([
+    supabase.from('eventos').select('*').order('inicia_en', { ascending: false, nullsFirst: true }),
+    supabase.from('visitas').select('ruta, dia, n').order('dia').limit(20000),
+  ]);
+  const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chihuahua' });
   const tipos: TipoEvento[] = ['hackmethon', 'concurso', 'taller'];
   return (
     <PageShell head={headHack('Organizadores', 'ADMIN')} back={{ href: '/cuenta', label: 'Tu cuenta' }}
@@ -30,6 +35,8 @@ export default async function Page() {
         <label className="field"><span>Nombre (opcional)</span><input name="nombre" maxLength={120} placeholder="Si lo dejas vacío: HackMeThon 3, Mini concurso 1, Taller 1…" /></label>
         <p className="mono muted">Taller: individual con asistencia y constancia. Concurso: individual por puntos. HackMeThon: equipos de 3 a 5 por fases + tiempo. Todo se puede cambiar después.</p>
       </ActionForm>
+
+      <VisitasAdmin filas={visitas ?? []} hoy={hoy} />
 
       {tipos.map((t) => {
         const lista = (eventos ?? []).filter((e) => e.tipo === t);

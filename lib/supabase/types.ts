@@ -259,6 +259,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"visitas": {
+                  Row: {
+                    "dia": string,"n": number,"ruta": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "dia"?: string,"n"?: number,"ruta": string
+                  }
+                  Update: {
+                    "dia"?: string,"n"?: number,"ruta"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
@@ -302,6 +316,9 @@ isOneToOne: false
                            },
 "nuevo_codigo":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"registrar_visita":
+{ Args: { "p_contar"?: boolean,"p_ruta": string }; Returns: number
                            },
 "revisar_inscripcion":
 { Args: { "p_evento": string }; Returns: undefined

@@ -1331,3 +1331,25 @@ html.embebido .indice-evento { top: 0; }
 }
 .person-red { margin-top: 8px; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--blue-hi); color: var(--blue-hi); font: 600 12px var(--f-mono); letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; transition: background 120ms linear, color 120ms linear; }
 .person-red:hover, .person-red:focus-visible { background: var(--blue-hi); color: var(--screen); }
+.oia-visitas b { font-weight: 600; color: var(--phos-hi); letter-spacing: 0.08em; }
+@media (max-width: 639px) { .oia-reloj { display: none; } }
+/* Visitas (panel de organizadores) */
+.visitas-hm { display: flex; flex-direction: column; gap: 14px; padding: 20px; }
+.visitas-hm-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 24px; align-items: flex-end; }
+.visitas-hm-cab strong { display: block; font: 700 22px var(--f-pixel); text-transform: uppercase; }
+.visitas-cifras { display: flex; gap: 22px; margin: 0; }
+.visitas-cifras dt { font: var(--f-label); text-transform: uppercase; }
+.visitas-cifras dd { margin: 0; font: 700 30px var(--f-mono); }
+.visitas-dias { display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 3px; height: 120px; align-items: end; padding: 8px; background: var(--screen); }
+.visitas-dia { height: 100%; display: flex; align-items: flex-end; }
+.visitas-dia-barra { width: 100%; min-height: 2px; background: var(--phos); border-radius: 3px 3px 0 0; }
+.visitas-dia:hover .visitas-dia-barra { background: var(--phos-hi); }
+.visitas-eje { display: flex; justify-content: space-between; font-size: 12px; }
+.visitas-tabla td, .visitas-tabla th { vertical-align: top; }
+.visitas-tabla .num { text-align: right; font-family: var(--f-mono); white-space: nowrap; }
+.visitas-nombre { font-weight: 600; color: var(--phos-hi); }
+.visitas-pista { display: block; height: 4px; margin-top: 6px; background: rgba(250, 57, 186, 0.12); }
+.visitas-pista span { display: block; height: 100%; background: var(--phos-dim); }
+.visitas-fila--hm td { background: rgba(250, 57, 186, 0.1); }
+.visitas-fila--hm .visitas-pista span { background: var(--phos); }
+.visitas-tabla tfoot td { font-weight: 600; border-top: 2px solid var(--rule); color: var(--phos-hi); }
