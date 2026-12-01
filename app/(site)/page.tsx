@@ -7,6 +7,7 @@ import { INSTAGRAM, INSTAGRAM_USUARIO } from '@/lib/sections';
 import { TileEnlace } from '@/components/Tile';
 import { getAgenda, getEvento } from '@/lib/eventos';
 import { leerContenido } from '@/lib/contenido-evento';
+import { publicClient } from '@/lib/supabase/public';
 import { diaLocal, hora } from '@/lib/hora';
 import { dia, mes } from '@/lib/format';
 import { HeroCarousel } from '@/components/HeroCarousel';
@@ -17,6 +18,11 @@ export default async function Home() {
   const [sitio, nosotros, mision, eventos, equipo, aliados, hm2] = await Promise.all([
     getSitio(), getNosotros(), getMision(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
   ]);
+  // Pantalla de comunidad del carrusel: algunos avatares públicos y cuántas personas hay en el mundo.
+  const { data: gente, count: enComunidad } = await publicClient().from('perfiles')
+    .select('usuario, avatar', { count: 'exact' }).eq('en_mundo', true).not('avatar', 'is', null)
+    .order('creado_en', { ascending: false }).limit(12);
+  const comunidad = { total: enComunidad ?? 0, avatares: (gente ?? []).map((g) => ({ usuario: g.usuario, avatar: g.avatar })) };
   // Acceso directo al resumen del HackMeThon 2.0 (tercera pantalla del carrusel).
   const hm2c = leerContenido(hm2?.contenido);
   const resumen = hm2 && hm2.estado === 'finalizada' ? {
@@ -46,7 +52,7 @@ export default async function Home() {
 
       <main className="bento">
         <div className="bento-hero">
-          <HeroCarousel tagline={sitio.tagline} manifiesto={sitio.manifiesto} apoyo={sitio.manifiestoApoyo} eventos={heroEventos} resumen={resumen} />
+          <HeroCarousel tagline={sitio.tagline} comunidad={comunidad} eventos={heroEventos} resumen={resumen} />
         </div>
 
         <Tile area="nos" lines={S[1].lines} glyph="nosotros" href={S[1].path}>

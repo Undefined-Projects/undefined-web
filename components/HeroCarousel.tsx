@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { LogoMark } from './Brand';
 import { SectionLink } from './SectionLink';
+import { PixelAvatar } from './PixelAvatar';
 
 export type HeroEvent = {
   slug: string;
@@ -17,10 +18,13 @@ export type HeroEvent = {
 /** Un evento ya pasado con su resumen (fotos, podio, crónica). */
 export type HeroResumen = { slug: string; nombre: string; subtitulo?: string | null; imagen?: string | null; ilustracion?: boolean; fecha: string; cifras: [string, string][] };
 
-type Props = { tagline: string; manifiesto: string; apoyo: string; eventos: HeroEvent[]; resumen?: HeroResumen | null; intervalo?: number };
+/** Invitación a la comunidad: cuántas personas hay y algunos de sus avatares. */
+export type HeroComunidad = { total: number; avatares: { usuario: string; avatar: string | null }[] };
 
-/** Ficha grande de inicio: carrusel automático (marca → próximos eventos → manifiesto → resumen del último evento). */
-export function HeroCarousel({ tagline, manifiesto, apoyo, eventos, resumen, intervalo = 10 }: Props) {
+type Props = { tagline: string; comunidad: HeroComunidad; eventos: HeroEvent[]; resumen?: HeroResumen | null; intervalo?: number };
+
+/** Ficha grande de inicio: carrusel automático (marca → próximos eventos → comunidad → resumen del último evento). */
+export function HeroCarousel({ tagline, comunidad, eventos, resumen, intervalo = 10 }: Props) {
   const slides: { key: string; label: string; className?: string; node: ReactNode }[] = [
     {
       key: 'marca',
@@ -57,15 +61,26 @@ export function HeroCarousel({ tagline, manifiesto, apoyo, eventos, resumen, int
       ),
     })),
     {
-      key: 'manifiesto',
-      label: 'Manifiesto',
+      key: 'comunidad',
+      label: 'Comunidad',
+      className: 'hero-slide--comunidad',
       node: (
         <>
-          <div className="hero-top"><span className="chip">Manifiesto</span></div>
-          <p className="hero-manifesto">{manifiesto}</p>
+          <div className="hero-top"><span className="chip">Comunidad</span></div>
+          <div className="hero-comunidad">
+            <p className="hero-manifesto">Forma parte de Undefined</p>
+            {comunidad.avatares.length > 0 && (
+              <div className="hero-avatares" aria-hidden="true">
+                {comunidad.avatares.map((a) => <PixelAvatar key={a.usuario} avatar={a.avatar} usuario={a.usuario} size={44} round={false} />)}
+              </div>
+            )}
+          </div>
           <div className="hero-bottom">
-            <p>{apoyo}</p>
-            <SectionLink className="btn btn--outline-light" href="/3d">Explorar el 3D World</SectionLink>
+            <p>Crea tu cuenta, diseña tu avatar de pixel y aparece en el mundo de la comunidad. Con ella te inscribes a los eventos y guardas tus resultados y constancias.{comunidad.total > 0 && <> Ya somos <b>{comunidad.total}</b>.</>}</p>
+            <div className="hero-acciones">
+              <SectionLink className="btn btn--accent" href="/registro?next=/comunidad">Crear mi cuenta →</SectionLink>
+              <SectionLink className="btn btn--outline-light" href="/comunidad">Ver la comunidad</SectionLink>
+            </div>
           </div>
         </>
       ),

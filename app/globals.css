@@ -1219,3 +1219,10 @@ html.embebido .indice-evento { top: 0; }
 /* Ilustración de pixel art transparente (manos del HackMeThon 2.0): a la derecha, nítida, sin máscara */
 .hero-resumen-fondo--ilustracion { inset: 0 0 0 auto; width: min(62%, 560px); height: 100%; object-fit: contain; object-position: right bottom; opacity: 0.62; filter: none; mask-image: linear-gradient(90deg, transparent 0%, #000 30%); image-rendering: pixelated; }
 @media (max-width: 767px) { .hero-resumen-fondo--ilustracion { width: 100%; opacity: 0.3; mask-image: none; } }
+/* Carrusel: invitación a la comunidad */
+.hero-comunidad { display: flex; flex-direction: column; gap: 18px; }
+.hero-avatares { display: flex; flex-wrap: nowrap; gap: 8px; overflow: hidden; max-height: 46px; }
+.hero-avatares svg { flex: none; }
+.hero-avatares svg { border: 1px solid var(--rule); background: rgba(0, 0, 0, 0.35); }
+.hero-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.hero-slide--comunidad .hero-bottom b { font-family: var(--f-mono); color: var(--phos-hi); }
