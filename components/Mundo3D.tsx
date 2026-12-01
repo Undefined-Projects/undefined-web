@@ -34,6 +34,9 @@ const BANDA = 0.9;        // alto de la linterna en la punta del faro
 const OJO_LINTERNA = ALTURA_FARO - BANDA + 0.5; // altura de los ojos sobre el mar, en la linterna
 const PANELES = 10;       // paneles de vidrio de la linterna
 const PITCH_MIN = -170;
+/** Fichas de información al apuntar (en pixeles del mundo de 320×200): compactas para no tapar la vista. */
+const FICHA = { titulo: 5.5, texto: 4.6, renglon: 6, cabeza: 9, ancho: 136 };
+const FICHA_CERCA = 4.2; // a qué distancia se abre la ficha
 
 /**
  * El faro visto desde afuera: un faro clásico de franjas rojas y blancas, dibujado de forma analítica (cada rayo contra
@@ -230,7 +233,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       vis.x0 = W / 2 - r.width / esc / 2; vis.x1 = W / 2 + r.width / esc / 2;
       vis.y0 = H / 2 - r.height / esc / 2; vis.y1 = H / 2 + r.height / esc / 2;
       // La barra de abajo y, encima de ella, el botón de acción ([E] Usar…): la ficha queda arriba de los dos.
-      vis.abajo = ((((wrap.current?.querySelector('.u3d-hud') as HTMLElement | null)?.offsetHeight ?? 40) + 48) / esc);
+      vis.abajo = ((((wrap.current?.querySelector('.u3d-hud') as HTMLElement | null)?.offsetHeight ?? 40) + 40) / esc);
       const nk = Math.max(1, Math.min(8, Math.round(Math.max(r.width / W, r.height / H) * (window.devicePixelRatio || 1))));
       if (nk !== k || lienzoTexto.width !== W * nk) { k = nk; lienzoTexto.width = W * nk; lienzoTexto.height = H * nk; }
     };
@@ -691,7 +694,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       const fichaDe = [...lista].reverse().find((sp) => {
         if (!sp.objeto?.info || !sp.objeto.lejos && sp.objeto.lejos !== undefined) return false;
         const ox = sp.x - s.x, oy = sp.y - s.y, d = Math.hypot(ox, oy);
-        return d < 6.5 && (ox * dirX + oy * dirY) / (d || 1) > 0.55;
+        return d < FICHA_CERCA && (ox * dirX + oy * dirY) / (d || 1) > 0.55;
       })?.id;
       for (const sp of lista) {
         const ox = sp.x - s.x, oy = sp.y - s.y;
@@ -710,15 +713,15 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
         }
         const tam = (H / tY) * sp.escala;
         const arriba = hz + (sp.alto * H) / tY - tam / 2 - 6;
-        if (info && tY < 6.5 && sp.id === fichaDe) {
-          // Ficha de la edición: título y renglones, centrada sobre el pedestal.
-          const alfa = Math.max(0, Math.min(1, (6.5 - tY) / 1.5));
-          ctx.font = `8px ${fPixel}`;
+        if (info && tY < FICHA_CERCA && sp.id === fichaDe) {
+          // Ficha compacta: título y renglones (la acción ya la dice el botón [E] de abajo).
+          const alfa = Math.max(0, Math.min(1, (FICHA_CERCA - tY) / 1.2));
+          ctx.font = `${FICHA.titulo}px ${fPixel}`;
           const titulo = info.titulo.toUpperCase();
           let w = ctx.measureText(titulo).width;
-          ctx.font = `6px ${fMono}`;
-          // Los renglones largos se parten para que la ficha no pase de ~220 px del mundo.
-          const maximo = Math.min(vis.x1 - vis.x0 - 22, 206);
+          ctx.font = `${FICHA.texto}px ${fMono}`;
+          // Los renglones largos se parten para que la ficha no pase de FICHA.ancho pixeles del mundo.
+          const maximo = Math.min(vis.x1 - vis.x0 - 22, FICHA.ancho);
           const lineas: string[] = [];
           for (const r of info.renglones) {
             let linea = '';
@@ -729,28 +732,27 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
             if (linea) lineas.push(linea);
           }
           for (const l of lineas) w = Math.max(w, ctx.measureText(l).width);
-          w = Math.min(vis.x1 - vis.x0 - 8, Math.ceil(w) + 14);
-          const h = 16 + lineas.length * 8 + 12;
+          w = Math.min(vis.x1 - vis.x0 - 8, Math.ceil(w) + 10);
+          const h = FICHA.cabeza + 3 + lineas.length * FICHA.renglon + 2;
           // Arriba del objeto si cabe (debajo de los avisos); si no, abajo de la pantalla para no taparlo.
           const x0 = Math.round(Math.max(vis.x0 + 4, Math.min(vis.x1 - w - 4, cx - w / 2)));
           // Si no cabe arriba del objeto, se pone donde menos lo tape: pegada arriba (debajo de los avisos) o abajo (encima del botón).
           const objArriba = arriba + 6, objAbajo = hz + (sp.alto * H) / tY + tam / 2;
-          const yArriba = vis.y0 + 18, yAbajo = vis.y1 - vis.abajo - h - 4;
+          const yArriba = vis.y0 + 16, yAbajo = vis.y1 - vis.abajo - h - 3;
           const tapaArriba = Math.max(0, yArriba + h - objArriba), tapaAbajo = Math.max(0, objAbajo - yAbajo);
           const y0 = Math.round(arriba - h >= yArriba ? arriba - h : tapaArriba <= tapaAbajo ? yArriba : yAbajo);
-          ctx.globalAlpha = alfa * 0.94; ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
-          ctx.fillStyle = '#fa39ba'; ctx.fillRect(x0, y0, w, 12); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
+          ctx.globalAlpha = alfa * 0.86; ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
+          ctx.fillStyle = '#fa39ba'; ctx.fillRect(x0, y0, w, FICHA.cabeza); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
           ctx.globalAlpha = alfa;
-          ctx.font = `8px ${fPixel}`; ctx.fillStyle = '#0a070c'; ctx.fillText(titulo, x0 + w / 2, y0 + 6.5);
-          ctx.font = `6px ${fMono}`; ctx.fillStyle = '#ffd3ee';
-          lineas.forEach((r, i) => ctx.fillText(r, x0 + w / 2, y0 + 19 + i * 8));
-          ctx.font = `6px ${fPixel}`; ctx.fillStyle = '#3ddc97'; ctx.fillText(sp.objeto?.href?.includes('#') ? '[E] VER EN EL RESUMEN' : '[E] VER EL RESUMEN', x0 + w / 2, y0 + h - 6);
+          ctx.font = `${FICHA.titulo}px ${fPixel}`; ctx.fillStyle = '#0a070c'; ctx.fillText(titulo, x0 + w / 2, y0 + FICHA.cabeza / 2 + 0.5);
+          ctx.font = `${FICHA.texto}px ${fMono}`; ctx.fillStyle = '#ffd3ee';
+          lineas.forEach((r, i) => ctx.fillText(r, x0 + w / 2, y0 + FICHA.cabeza + 3 + FICHA.renglon / 2 + i * FICHA.renglon));
           continue;
         }
         const texto = nombreDe(sp).toUpperCase();
-        const fs = sp.usuario ? 6 : tY < 2.2 ? 9 : 8;
+        const fs = sp.usuario ? 5 : tY < 2.2 ? 6.5 : 6;
         ctx.font = `${fs}px ${sp.usuario ? fMono : fPixel}`;
-        const w = Math.ceil(ctx.measureText(texto).width) + 8, h = fs + 5;
+        const w = Math.ceil(ctx.measureText(texto).width) + 6, h = Math.round(fs + 4);
         const x0 = Math.round(cx - w / 2), y0 = Math.round(Math.max(2, arriba - h));
         const alfa = Math.max(0, Math.min(1, (lejos - tY) / 2.5));
         ctx.globalAlpha = alfa * 0.92;
