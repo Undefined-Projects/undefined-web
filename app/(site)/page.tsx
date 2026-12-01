@@ -56,6 +56,7 @@ export default async function Home() {
         </Tile>
 
         <Tile area="eve" lines={S[4].lines} glyph="eventos" href={S[4].path} variant="accent">
+          <p className="tile-lema">Eventos de lógica y programación para todas las edades</p>
           <div className="rows">{eventos.proximos.slice(0, 2).map((e) => row(e.nombre, `${dia(diaLocal(e.inicia_en))} ${mes(diaLocal(e.inicia_en))}`, e.slug))}</div>
         </Tile>
 
