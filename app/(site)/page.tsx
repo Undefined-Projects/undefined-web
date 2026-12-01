@@ -22,7 +22,7 @@ export default async function Home() {
   const resumen = hm2 && hm2.estado === 'finalizada' ? {
     slug: hm2.slug, nombre: hm2.nombre, subtitulo: hm2c?.subtitulo ?? null, imagen: hm2c?.carrusel ?? hm2.imagen, ilustracion: !!hm2c?.carrusel,
     fecha: `${dia(diaLocal(hm2.inicia_en))} ${mes(diaLocal(hm2.inicia_en))}`,
-    cifras: (hm2c?.resumen?.destacados ?? []).slice(0, 3),
+    cifras: (hm2c?.resumen?.destacados ?? []).filter(([, k]) => !/registrad/i.test(k)).slice(0, 3),
   } : null;
   const destacados = eventos.proximos.filter((e) => e.destacado).slice(0, 3);
   const heroEventos = (destacados.length ? destacados : eventos.proximos.slice(0, 2)).map((e) => ({
