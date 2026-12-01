@@ -180,11 +180,17 @@ export function crearIslaHM(equipos: EquipoHM[], fPixel: string, fMono: string, 
   });
 
   // ── El arco de entrada (letrero que cuelga entre los dos postes).
-  d.arco = lienzo(110, 26, (g) => {
+  const pintarArco = (g: CanvasRenderingContext2D, e: number) => {
+    g.save(); g.scale(e, e);
     r(g, 0, 0, 110, 26, C.screen); marco(g, 0, 0, 110, 26, C.phos); marco(g, 2, 2, 106, 22, C.osc);
     texto(g, 'HACKMETHON 2.0', 55, 10, 9, C.hi, fPixel);
     texto(g, 'THE ANATOMY OF A MACHINE', 55, 19, 5, C.phos, fMono);
-  });
+    g.restore();
+  };
+  d.arco = lienzo(110, 26, (g) => pintarArco(g, 1));
+  // Versión en alta (8×) para repintarla nítida en la capa de texto.
+  const arcoHD = document.createElement('canvas'); arcoHD.width = 880; arcoHD.height = 208;
+  pintarArco(arcoHD.getContext('2d')!, 8);
 
   // ── Muro de los equipos: 6 logos por celda (3 × 2), en el orden alfabético de la base.
   const muro: Dibujo[] = [];
@@ -200,6 +206,11 @@ export function crearIslaHM(equipos: EquipoHM[], fPixel: string, fMono: string, 
       }
     }));
   }
-  return { dibujos: d, muro };
+  /** Piezas que, de cerca, se repintan nítidas en la capa de texto: imagen y qué parte de su textura ocupan. */
+  const nitidas: Record<string, { img: CanvasImageSource; marco: { x0: number; x1: number; y0: number; y1: number } }> = {
+    arco: { img: arcoHD, marco: { x0: 0, x1: 1, y0: 0, y1: 1 } },
+    ...(cartel ? { cartel: { img: cartel, marco: CARTEL_MARCO } } : {}),
+  };
+  return { dibujos: d, muro, nitidas };
 }
 
