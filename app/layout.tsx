@@ -11,7 +11,7 @@ const pixel = Silkscreen({ subsets: ['latin'], weight: ['400', '700'], variable:
 export const metadata: Metadata = {
   metadataBase: new URL('https://undefinedclub.org'),
   title: { default: 'Undefined', template: '%s · Undefined' },
-  description: '[TAGLINE DEL CLUB — una línea que diga qué es Undefined]',
+  description: 'Defined your Undefined',
   openGraph: { title: 'Undefined', siteName: 'Undefined', locale: 'es_MX', type: 'website' },
 };
 
