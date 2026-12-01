@@ -64,7 +64,7 @@ export default async function Home() {
 
         <Tile area="equ" lines={S[6].lines} glyph="equipo" href={S[6].path}>
           <div className="mini-people">
-            {equipo.slice(0, 4).map((p) => (
+            {equipo.map((p) => (
               <div key={p.slug} className="mini-person">
                 {p.foto ? <img src={p.foto} alt="" /> : <span className="mini-avatar" />}
                 <div><strong>{p.nombre}</strong><small>{p.rol}</small></div>
