@@ -2,7 +2,7 @@
 export const revalidate = 3600;
 
 import { SECTIONS } from '@/lib/sections';
-import { getEquipo, getNosotros, getSitio, getAliados } from '@/lib/content';
+import { getEquipo, getSitio, getAliados } from '@/lib/content';
 import { INSTAGRAM, INSTAGRAM_USUARIO } from '@/lib/sections';
 import { TileEnlace } from '@/components/Tile';
 import { getAgenda, getEvento } from '@/lib/eventos';
@@ -16,8 +16,8 @@ import { Tile } from '@/components/Tile';
 import { Footer } from '@/components/Layout';
 
 export default async function Home() {
-  const [sitio, nosotros, eventos, equipo, aliados, hm2] = await Promise.all([
-    getSitio(), getNosotros(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
+  const [sitio, eventos, equipo, aliados, hm2] = await Promise.all([
+    getSitio(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
   ]);
   // Pantalla de comunidad del carrusel: algunos avatares públicos.
   const { data: gente } = await publicClient().from('perfiles')
@@ -57,7 +57,8 @@ export default async function Home() {
         </div>
 
         <Tile area="nos" lines={S[1].lines} glyph="nosotros" href={S[1].path}>
-          <p>{nosotros.resumen}</p>
+          <p className="tile-lema">Bajo construcción</p>
+          <p>Estamos escribiendo esta sección. Muy pronto, la historia de Undefined.</p>
         </Tile>
 
         {/* Misión y visión desactivada por ahora: su lugar es la Comunidad. */}
