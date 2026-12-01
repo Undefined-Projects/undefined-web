@@ -193,7 +193,10 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
     s.fSans = `${css.getPropertyValue('--font-sans').trim() || 'sans-serif'}, sans-serif`;
     s.fMono = `${css.getPropertyValue('--font-mono').trim() || 'monospace'}, monospace`;
     const ajustar = () => {
-      const r = el.getBoundingClientRect();
+      // Tamaño de diseño (clientWidth/Height), no getBoundingClientRect: este incluye el zoom de la transición entre páginas
+      // y, si se mide a media animación, el mapa se queda dibujado en un cuarto del espacio.
+      const r = { width: el.clientWidth, height: el.clientHeight };
+      if (!r.width || !r.height) return;
       const dpr = window.devicePixelRatio || 1;
       s.W = r.width; s.H = r.height;
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);

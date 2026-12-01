@@ -231,7 +231,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
     // Parte del mundo que de verdad se ve (en celular y pantalla completa se recorta para llenar) y lo que tapa la barra de abajo.
     const vis = { x0: 0, x1: W, y0: 0, y1: H, abajo: 14 };
     const ajustarCapa = () => {
-      const r = cv.getBoundingClientRect();
+      const r = { width: cv.clientWidth, height: cv.clientHeight }; // sin el zoom de la transición entre páginas
       const esc = Math.max(r.width / W, r.height / H) || 1;
       vis.x0 = W / 2 - r.width / esc / 2; vis.x1 = W / 2 + r.width / esc / 2;
       vis.y0 = H / 2 - r.height / esc / 2; vis.y1 = H / 2 + r.height / esc / 2;
