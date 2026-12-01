@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageShell } from '@/components/Layout';
 import { Mundo3D, type Habitante } from '@/components/Mundo3D';
+import type { EquipoHM } from '@/lib/mundo3d/isla-hm';
 import { getSitio } from '@/lib/content';
 import { publicClient } from '@/lib/supabase/public';
 import { OBJETOS, RETRATOS } from '@/lib/mundo3d/mapa';
@@ -19,15 +20,24 @@ async function getHabitantes(): Promise<Habitante[]> {
   return (data ?? []).map((p) => ({ u: p.usuario, av: p.avatar }));
 }
 
+/** Equipos del HackMeThon 2.0 con su logo (podio, menciones y el muro de la isla). */
+async function getEquiposHM(): Promise<EquipoHM[]> {
+  const db = publicClient();
+  const { data: ev } = await db.from('eventos').select('id').eq('slug', 'hackmethon-2').maybeSingle();
+  if (!ev) return [];
+  const { data } = await db.from('equipos').select('nombre, logo').eq('evento_id', ev.id).order('nombre');
+  return (data ?? []).map((e) => ({ nombre: e.nombre, logo: e.logo }));
+}
+
 export default async function Page() {
-  const [habitantes, s] = await Promise.all([getHabitantes(), getSitio()]);
+  const [habitantes, s, equiposHM] = await Promise.all([getHabitantes(), getSitio(), getEquiposHM()]);
   return (
     <PageShell index={3} bajada="Estás en la linterna de un faro en medio del océano, en plena tormenta. Mira por los vidrios, recorre el sitio o baja al islote." ciudad={s.ciudad}>
-      <Mundo3D comunidad={habitantes} />
+      <Mundo3D comunidad={habitantes} equiposHM={equiposHM} />
       <details className="mundo-lista">
         <summary>¿Prefieres sin 3D? Ver los destinos como lista</summary>
         <ul>
-          {OBJETOS.filter((t) => t.href).map((t) => (
+          {OBJETOS.filter((t, i) => t.href && OBJETOS.findIndex((o) => o.href === t.href) === i).map((t) => (
             <li key={t.id}>{t.externo ? <a href={t.href} target="_blank" rel="noreferrer">{t.etiqueta} ↗</a> : <Link href={t.href!}>{t.etiqueta}</Link>}</li>
           ))}
         </ul>

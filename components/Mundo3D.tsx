@@ -18,9 +18,10 @@ import { PixelAvatar } from './PixelAvatar';
 import { createClient } from '@/lib/supabase/client';
 import { PALETA } from '@/lib/avatar';
 import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, rnd, type Tex } from '@/lib/mundo3d/texturas';
+import { crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
-  ANCHO_PUERTA, PILARES, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
+  ANCHO_PUERTA, MURO, PILARES, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
 } from '@/lib/mundo3d/mapa';
 
 const W = 320;
@@ -59,7 +60,7 @@ for (let y = 0; y < ALTO; y++) for (let x = 0; x < ANCHO; x++) {
   TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : c === 'h' ? 5 : c === 'p' ? 6 : 4;
 }
 const SUELO_CHAR = ['~', '.', 'r', 'd', '', 'h', 'p'];
-const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8, H: 3.4 };
+const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8, H: 3.4, A: 2.6, L: 1.7 };
 /** Qué remate (número de edición) lleva cada pilar, por celda. */
 const TOPE_PILAR = new Map(Object.entries(PILARES).map(([k, p]) => [p.y * ANCHO + p.x, k]));
 type Golpe = { ch: string; perp: number; lado: number; h: number; desde: number; celda: number };
@@ -71,6 +72,8 @@ type Sprite = {
   nivel: Nivel; id: string; x: number; y: number; tex: Tex; escala: number; alto: number; solido: number;
   /** Tamaño de la textura si no es la de 64×64 (p. ej. la escultura del robot, que es alta). */
   tw?: number; th?: number;
+  /** Cuadros de animación (las luces del Arduino, la carrera): se alternan con el tiempo. */
+  anim?: Tex[]; fase?: number;
   objeto?: Objeto; usuario?: string; dist?: number;
 };
 type Interactivo = { etiqueta: string; accion: () => void } | null;
@@ -95,7 +98,7 @@ const POR_KEYCODE: Record<number, Accion> = { 87: 'adelante', 83: 'atras', 65: '
 const accionDe = (e: KeyboardEvent): Accion | undefined => POR_CODE[e.code] ?? POR_KEY[(e.key ?? '').toLowerCase()] ?? POR_KEYCODE[e.keyCode];
 export type Habitante = { u: string; av: string | null };
 
-export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
+export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[]; equiposHM?: EquipoHM[] }) {
   const router = useRouter();
   const stage = useStage();
   const wrap = useRef<HTMLDivElement>(null);
@@ -147,22 +150,42 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
   }, [avisar]);
 
   // ── Recursos ─────────────────────────────────────────────────────
-  const recursos = useRef<{ tex: Texturas; sprites: Sprite[]; lamparas: Tex[] } | null>(null);
+  const recursos = useRef<{ tex: Texturas; sprites: Sprite[]; lamparas: Tex[]; muro: Map<number, Tex> } | null>(null);
   useEffect(() => {
     const tex = crearTexturas();
     const lamparas = Array.from({ length: 8 }, (_, i) => lampara(i / 7)); // 8 niveles de brillo
     const sprites: Sprite[] = [
-      ...OBJETOS.filter((o) => o.sprite !== 'robot').map((o) => ({
+      ...OBJETOS.filter((o) => o.sprite !== 'robot' && o.sprite !== 'hm').map((o) => ({
         tipo: 'objeto' as const, nivel: o.nivel, id: o.id, x: o.x, y: o.y, tex: tex.objetos[o.sprite],
         escala: o.sprite === 'escotilla' ? 0.62 : o.sprite === 'pedestal' ? 0.82 : 0.78, alto: o.sprite === 'escotilla' ? 0.19 : o.sprite === 'pedestal' ? 0.09 : 0.11,
-        solido: o.sprite === 'letrero' || o.sprite === 'escotilla' ? 0 : o.sprite === 'pedestal' ? 0.28 : 0.2, objeto: o,
+        solido: o.solido ?? (o.sprite === 'letrero' || o.sprite === 'escotilla' ? 0 : o.sprite === 'pedestal' ? 0.28 : 0.2), objeto: o,
       })),
       ...comunidad.slice(0, RETRATOS.length).map((h, i) => ({
         tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `r-${h.u}`, x: RETRATOS[i][0], y: RETRATOS[i][1], tex: retrato(h.av, PALETA), escala: 0.42, alto: -0.06, solido: 0, usuario: h.u,
       })),
       { tipo: 'lampara', nivel: 'linterna', id: 'lampara', x: CX, y: CY, tex: lamparas[4], escala: 1.35, alto: -0.17, solido: 0 },
     ];
-    recursos.current = { tex, sprites, lamparas };
+    const muro = new Map<number, Tex>();
+    recursos.current = { tex, sprites, lamparas, muro };
+    /** Objeto alto con textura propia (no 64×64): se para en el piso y mide `alto` unidades. */
+    const agregar = (o: Objeto, dib: Dibujo | Dibujo[], alto: number) => {
+      const cuadros = Array.isArray(dib) ? dib : [dib];
+      sprites.push({ tipo: 'objeto', nivel: o.nivel, id: o.id, x: o.x, y: o.y, tex: cuadros[0].tex, tw: cuadros[0].tw, th: cuadros[0].th,
+        anim: cuadros.length > 1 ? cuadros.map((c) => c.tex) : undefined, fase: o.x * 1.7 + o.y,
+        escala: alto, alto: 0.5 - alto / 2 - (o.elev ?? 0), solido: o.solido ?? 0.3, objeto: o });
+    };
+    // Isla del HackMeThon: piezas con texto, logos e imagen (se dibujan cuando la fuente pixel ya cargó).
+    let vivo = true;
+    (async () => {
+      const css = getComputedStyle(document.documentElement);
+      const fPixel = css.getPropertyValue('--font-pixel').trim() || 'monospace', fMono = css.getPropertyValue('--font-mono').trim() || 'monospace';
+      await Promise.all([document.fonts?.load(`8px ${fPixel}`), document.fonts?.load(`8px ${fMono}`)].map((p) => p?.catch(() => null)));
+      const cartel = await new Promise<HTMLImageElement | null>((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = '/mundo3d/cartel.png'; });
+      if (!vivo) return;
+      const { dibujos, muro: celdas } = crearIslaHM(equiposHM, fPixel, fMono, cartel);
+      for (const o of OBJETOS) if (o.sprite === 'hm' && o.dibujo && dibujos[o.dibujo]) agregar(o, dibujos[o.dibujo], o.alto ?? 1);
+      for (let x = MURO.x0, i = 0; x <= MURO.x1; x++, i++) if (celdas[i]) muro.set(MURO.y * ANCHO + x, celdas[i].tex);
+    })();
     // Escultura del robot (public/mundo3d/robot.png, hecha con pixel art de la imagen del evento): textura alta que se carga aparte.
     const robot = OBJETOS.find((o) => o.sprite === 'robot');
     if (robot) {
@@ -172,12 +195,12 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
         const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
         const datos = new Uint32Array(g.getImageData(0, 0, img.width, img.height).data.buffer.slice(0));
         const alto = 2.6; // unidades de mundo: más alto que una persona, más bajo que el pilar
-        sprites.push({ tipo: 'objeto', nivel: robot.nivel, id: robot.id, x: robot.x, y: robot.y, tex: datos, tw: img.width, th: img.height,
-          escala: alto, alto: 0.5 - alto / 2, solido: 0.45, objeto: robot });
+        agregar({ ...robot, solido: 0.45 }, { tex: datos, tw: img.width, th: img.height }, alto);
       };
       img.src = '/mundo3d/robot.png';
     }
-  }, [comunidad]);
+    return () => { vivo = false; };
+  }, [comunidad, equiposHM]);
 
   useEffect(() => {
     setTactil(window.matchMedia('(pointer: coarse)').matches);
@@ -500,7 +523,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           wx -= Math.floor(wx);
           let tx = (wx * T) | 0;
           if ((ld === 0 && rx > 0) || (ld === 1 && ry < 0)) tx = T - tx - 1;
-          if (ch === 'H') tx = T - tx - 1; // el pilar lleva texto: que se lea derecho en las cuatro caras
+          if (ch === 'H' || ch === 'L') tx = T - tx - 1; // llevan texto o logos: que se lean derecho en las cuatro caras
           const interiorMuro = ch === 'I' || ch === 'E' || adentroFaro;
           const alta = ch === 'F' || ch === 'V' || ch === 'P'; // la torre del faro (lleva la linterna encendida arriba)
           const pilar = ch === 'H';
@@ -517,8 +540,9 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
               c = remate[((((h - u) * T) | 0) & 63) * T + tx];
               buf[k] = ld === 1 ? mult(c, 0.85) : c; cielo[k] = 0; afuera[k] = 0; continue;
             } else {
-              const tt = (alta && u > 1) || ch === 'P' ? tex.paredes.F : tex.paredes[ch];
-              c = tt[((((1 - (u % 1)) * T) | 0) & 63) * T + tx];
+              const tt = (alta && u > 1) || ch === 'P' ? tex.paredes.F : ch === 'L' ? recursos.current!.muro.get(celda) ?? tex.paredes.H : ch === 'A' ? tex.paredes.H : tex.paredes[ch];
+              const vv = ch === 'L' ? 1 - u / h : 1 - (u % 1); // el muro de equipos: una sola vez a todo lo alto
+              c = tt[(((vv * T) | 0) & 63) * T + tx];
             }
             if (ld === 1) c = mult(c, 0.74);
             // La torre del faro se ve completa desde lejos: menos bruma y un poco más de luz.
@@ -663,13 +687,18 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lista = R.sprites.filter((sp) => sp.nivel === s.nivel && (sp.objeto || sp.usuario));
       lista.sort((a, b) => b.dist! - a.dist!);
-      // Solo una ficha abierta a la vez: la del objeto con información más cercano.
-      const fichaDe = [...lista].reverse().find((sp) => sp.objeto?.info)?.id;
+      // Solo una ficha abierta a la vez: la del objeto con información más cercano que tengas enfrente.
+      const fichaDe = [...lista].reverse().find((sp) => {
+        if (!sp.objeto?.info || !sp.objeto.lejos && sp.objeto.lejos !== undefined) return false;
+        const ox = sp.x - s.x, oy = sp.y - s.y, d = Math.hypot(ox, oy);
+        return d < 6.5 && (ox * dirX + oy * dirY) / (d || 1) > 0.55;
+      })?.id;
       for (const sp of lista) {
         const ox = sp.x - s.x, oy = sp.y - s.y;
         const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
         const info = sp.objeto?.info;
-        const lejos = sp.usuario ? 4 : s.nivel === 'linterna' ? 7 : info ? 18 : 10;
+        const lejos = sp.usuario ? 4 : s.nivel === 'linterna' ? 7 : sp.objeto?.lejos ?? (info ? 18 : 10);
+        if (!lejos) continue;
         if (tY <= 0.3 || tY > lejos) continue;
         const cx = (W / 2) * (1 + tX / tY);
         const col = Math.round(cx);
@@ -688,19 +717,34 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           const titulo = info.titulo.toUpperCase();
           let w = ctx.measureText(titulo).width;
           ctx.font = `6px ${fMono}`;
-          for (const r of info.renglones) w = Math.max(w, ctx.measureText(r).width);
+          // Los renglones largos se parten para que la ficha no pase de ~220 px del mundo.
+          const maximo = Math.min(vis.x1 - vis.x0 - 22, 206);
+          const lineas: string[] = [];
+          for (const r of info.renglones) {
+            let linea = '';
+            for (const palabra of r.split(' ')) {
+              const prueba = linea ? `${linea} ${palabra}` : palabra;
+              if (linea && ctx.measureText(prueba).width > maximo) { lineas.push(linea); linea = palabra; } else linea = prueba;
+            }
+            if (linea) lineas.push(linea);
+          }
+          for (const l of lineas) w = Math.max(w, ctx.measureText(l).width);
           w = Math.min(vis.x1 - vis.x0 - 8, Math.ceil(w) + 14);
-          const h = 16 + info.renglones.length * 8 + 12;
+          const h = 16 + lineas.length * 8 + 12;
           // Arriba del objeto si cabe (debajo de los avisos); si no, abajo de la pantalla para no taparlo.
           const x0 = Math.round(Math.max(vis.x0 + 4, Math.min(vis.x1 - w - 4, cx - w / 2)));
-          const y0 = Math.round(arriba - h >= vis.y0 + 18 ? arriba - h : vis.y1 - vis.abajo - h - 4);
+          // Si no cabe arriba del objeto, se pone donde menos lo tape: pegada arriba (debajo de los avisos) o abajo (encima del botón).
+          const objArriba = arriba + 6, objAbajo = hz + (sp.alto * H) / tY + tam / 2;
+          const yArriba = vis.y0 + 18, yAbajo = vis.y1 - vis.abajo - h - 4;
+          const tapaArriba = Math.max(0, yArriba + h - objArriba), tapaAbajo = Math.max(0, objAbajo - yAbajo);
+          const y0 = Math.round(arriba - h >= yArriba ? arriba - h : tapaArriba <= tapaAbajo ? yArriba : yAbajo);
           ctx.globalAlpha = alfa * 0.94; ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
           ctx.fillStyle = '#fa39ba'; ctx.fillRect(x0, y0, w, 12); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
           ctx.globalAlpha = alfa;
           ctx.font = `8px ${fPixel}`; ctx.fillStyle = '#0a070c'; ctx.fillText(titulo, x0 + w / 2, y0 + 6.5);
           ctx.font = `6px ${fMono}`; ctx.fillStyle = '#ffd3ee';
-          info.renglones.forEach((r, i) => ctx.fillText(r, x0 + w / 2, y0 + 19 + i * 8));
-          ctx.font = `6px ${fPixel}`; ctx.fillStyle = '#3ddc97'; ctx.fillText('[E] VER EL RESUMEN', x0 + w / 2, y0 + h - 6);
+          lineas.forEach((r, i) => ctx.fillText(r, x0 + w / 2, y0 + 19 + i * 8));
+          ctx.font = `6px ${fPixel}`; ctx.fillStyle = '#3ddc97'; ctx.fillText(sp.objeto?.href?.includes('#') ? '[E] VER EN EL RESUMEN' : '[E] VER EL RESUMEN', x0 + w / 2, y0 + h - 6);
           continue;
         }
         const texto = nombreDe(sp).toUpperCase();
@@ -794,7 +838,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       const inv = 1 / (planeX * dirY - dirX * planeY);
       for (const sp of lista) {
         if (sp.nivel !== s.nivel) continue;
-        let textura = sp.tex;
+        let textura = sp.anim ? sp.anim[Math.floor(s.t * 1.2 + (sp.fase ?? 0)) % sp.anim.length] : sp.tex;
         if (sp.tipo === 'lampara') {
           // Brilla más cuando el haz apunta hacia ti
           const hacia = Math.atan2(s.y - CY, s.x - CX);
