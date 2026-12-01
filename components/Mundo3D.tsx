@@ -20,7 +20,7 @@ import { PALETA } from '@/lib/avatar';
 import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, rnd, type Tex } from '@/lib/mundo3d/texturas';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
-  ANCHO_PUERTA, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
+  ANCHO_PUERTA, PILARES, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
 } from '@/lib/mundo3d/mapa';
 
 const W = 320;
@@ -34,15 +34,17 @@ const OJO_LINTERNA = ALTURA_FARO - BANDA + 0.5; // altura de los ojos sobre el m
 const PANELES = 10;       // paneles de vidrio de la linterna
 const PITCH_MIN = -170;   // cuánto se puede mirar hacia abajo (desde el balcón se ve el islote)
 
-// Celdas del islote: 0 mar · 1 interior/puerta · 2 roca · 3 muelle · 4 muro
+// Celdas del islote: 0 mar · 1 interior/puerta · 2 roca · 3 muelle · 4 muro · 5 plaza del HackMeThon · 6 puente
 const TIPO = new Uint8Array(ANCHO * ALTO);
 for (let y = 0; y < ALTO; y++) for (let x = 0; x < ANCHO; x++) {
   const c = MAPA[y][x];
-  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : 4;
+  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : c === 'h' ? 5 : c === 'p' ? 6 : 4;
 }
-const SUELO_CHAR = ['~', '.', 'r', 'd'];
-const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8 };
-type Golpe = { ch: string; perp: number; lado: number; h: number; desde: number };
+const SUELO_CHAR = ['~', '.', 'r', 'd', '', 'h', 'p'];
+const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8, H: 3.4 };
+/** Qué remate (número de edición) lleva cada pilar, por celda. */
+const TOPE_PILAR = new Map(Object.entries(PILARES).map(([k, p]) => [p.y * ANCHO + p.x, k]));
+type Golpe = { ch: string; perp: number; lado: number; h: number; desde: number; celda: number };
 const golpes: Golpe[] = [];
 type Texturas = ReturnType<typeof crearTexturas>;
 
@@ -91,7 +93,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
     nivel: 'linterna' as Nivel, x: INICIO_LINTERNA.x, y: INICIO_LINTERNA.y, ang: INICIO_LINTERNA.ang, pitch: 0, bob: 0, paso: 0,
     teclas: new Set<string>(), giroMouse: 0, pitchMouse: 0, palanca: { x: 0, y: 0 }, giroTactil: 0, pitchTactil: 0,
     mapa: false, modo: 'inicio' as Modo, aviso: null as Interactivo, zona: '', t: 0,
-    rayo: 0, proximoRayo: 3, rayoX: 160, rayoSemilla: 1, fundido: 0, vioBalcon: false,
+    rayo: 0, proximoRayo: 3, rayoX: 160, rayoSemilla: 1, fundido: 0, vioBalcon: false, vioHM: false,
   });
 
   const [terminal, setTerminal] = useState<Terminal | null>(null);
@@ -130,8 +132,8 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
     const sprites: Sprite[] = [
       ...OBJETOS.map((o) => ({
         tipo: 'objeto' as const, nivel: o.nivel, id: o.id, x: o.x, y: o.y, tex: tex.objetos[o.sprite],
-        escala: o.sprite === 'escotilla' ? 0.62 : 0.78, alto: o.sprite === 'escotilla' ? 0.19 : 0.11,
-        solido: o.sprite === 'letrero' || o.sprite === 'escotilla' ? 0 : 0.2, objeto: o,
+        escala: o.sprite === 'escotilla' ? 0.62 : o.sprite === 'pedestal' ? 0.82 : 0.78, alto: o.sprite === 'escotilla' ? 0.19 : o.sprite === 'pedestal' ? 0.09 : 0.11,
+        solido: o.sprite === 'letrero' || o.sprite === 'escotilla' ? 0 : o.sprite === 'pedestal' ? 0.28 : 0.2, objeto: o,
       })),
       ...comunidad.slice(0, RETRATOS.length).map((h, i) => ({
         tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `r-${h.u}`, x: RETRATOS[i][0], y: RETRATOS[i][1], tex: retrato(h.av, PALETA), escala: 0.42, alto: -0.06, solido: 0, usuario: h.u,
@@ -258,6 +260,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       const z = s.nivel === 'linterna' ? (enBalcon(s.x, s.y) ? 'Balcón del faro' : 'Linterna del faro') : zonaEn(s.x, s.y);
       if (z !== s.zona) {
         if (z === 'Balcón del faro' && !s.vioBalcon) { s.vioBalcon = true; avisar('» Saliste al balcón. Asómate por el barandal y mira hacia abajo: ahí está el islote.', 4500); }
+        if (z === 'Isla del HackMeThon' && !s.vioHM) { s.vioHM = true; avisar('» La isla del HackMeThon: un pilar por cada edición. Acércate al pedestal para ver su historia.', 4500); }
         s.zona = z; setZona(z);
       }
 
@@ -422,20 +425,20 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           if (mx < 0 || my < 0 || mx >= ANCHO || my >= ALTO) break; // mar abierto
           const ch = MAPA[my][mx];
           if (ch === 'P') { // puerta: solo el dintel; el rayo sigue
-            if (!adentroFaro) golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h: ALTURA_FARO, desde: 1 };
+            if (!adentroFaro) golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h: ALTURA_FARO, desde: 1, celda: my * ANCHO + mx };
             continue;
           }
           if (TIPO[my * ANCHO + mx] !== 4) continue;
           const h = adentroFaro && (ch === 'F' || ch === 'V') ? 1 : ALTURA[ch] ?? 1;
           if (h <= maxAlto) continue;
-          golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h, desde: 0 };
+          golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h, desde: 0, celda: my * ANCHO + mx };
           if (cerca === Infinity) cerca = golpes[n - 1].perp;
           maxAlto = h;
           if (h >= 3 || adentroFaro) break;
         }
         zbuf[x] = cerca;
         for (let g = n - 1; g >= 0; g--) {
-          const { ch, perp, lado: ld, h, desde } = golpes[g];
+          const { ch, perp, lado: ld, h, desde, celda } = golpes[g];
           const alto = H / perp, base = hz + alto / 2, tope = base - alto * h;
           const y0 = Math.max(0, Math.ceil(tope)), y1 = Math.min(H - 1, Math.floor(base - alto * desde));
           let wx = ld === 0 ? s.y + perp * ry : s.x + perp * rx;
@@ -443,7 +446,9 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           let tx = (wx * T) | 0;
           if ((ld === 0 && rx > 0) || (ld === 1 && ry < 0)) tx = T - tx - 1;
           const interiorMuro = ch === 'I' || ch === 'E' || adentroFaro;
-          const alta = h >= 3;
+          const alta = ch === 'F' || ch === 'V' || ch === 'P'; // la torre del faro (lleva la linterna encendida arriba)
+          const pilar = ch === 'H';
+          const remate = pilar ? tex.pilarTope[TOPE_PILAR.get(celda) ?? ''] : undefined;
           for (let y = y0; y <= y1; y++) {
             const u = (base - y) / alto, k = y * W + x;
             let c: number;
@@ -451,13 +456,17 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
               // La linterna encendida: no le afecta la bruma (se ve de lejos)
               c = tex.linternaEncendida[Math.min(63, (((h - u) / BANDA) * T) | 0) * T + tx];
               if (u > h - BANDA * 0.9 && u < h - BANDA * 0.16) { buf[k] = c; cielo[k] = 0; afuera[k] = 0; continue; }
+            } else if (pilar && remate && u > h - 1) {
+              // Remate del pilar con el número de la edición (brilla: no le afecta la bruma)
+              c = remate[((((h - u) * T) | 0) & 63) * T + tx];
+              buf[k] = ld === 1 ? mult(c, 0.85) : c; cielo[k] = 0; afuera[k] = 0; continue;
             } else {
               const tt = (alta && u > 1) || ch === 'P' ? tex.paredes.F : tex.paredes[ch];
               c = tt[((((1 - (u % 1)) * T) | 0) & 63) * T + tx];
             }
             if (ld === 1) c = mult(c, 0.74);
             // La torre del faro se ve completa desde lejos: menos bruma y un poco más de luz.
-            buf[k] = alta && !adentroFaro ? niebla(mult(c, 1.35), perp * 0.45, false) : niebla(c, perp, interiorMuro);
+            buf[k] = alta && !adentroFaro ? niebla(mult(c, 1.35), perp * 0.45, false) : pilar ? niebla(mult(c, 1.2), perp * 0.6, false) : niebla(c, perp, interiorMuro);
             cielo[k] = 0; if (adentroFaro) afuera[k] = 0;
           }
         }
@@ -478,7 +487,8 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       for (const sp of lista) {
         const ox = sp.x - s.x, oy = sp.y - s.y;
         const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
-        const lejos = sp.usuario ? 4 : s.nivel === 'linterna' ? 7 : 10;
+        const info = sp.objeto?.info;
+        const lejos = sp.usuario ? 4 : s.nivel === 'linterna' ? 7 : info ? 18 : 10;
         if (tY <= 0.3 || tY > lejos) continue;
         const cx = (W / 2) * (1 + tX / tY);
         const col = Math.round(cx);
@@ -490,6 +500,26 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
         }
         const tam = (H / tY) * sp.escala;
         const arriba = hz + (sp.alto * H) / tY - tam / 2 - 6;
+        if (info && tY < 6.5) {
+          // Ficha de la edición: título y renglones, centrada sobre el pedestal.
+          const alfa = Math.max(0, Math.min(1, (6.5 - tY) / 1.5));
+          ctx.font = `8px ${fPixel}`;
+          const titulo = info.titulo.toUpperCase();
+          let w = ctx.measureText(titulo).width;
+          ctx.font = `6px ${fMono}`;
+          for (const r of info.renglones) w = Math.max(w, ctx.measureText(r).width);
+          w = Math.min(W - 8, Math.ceil(w) + 14);
+          const h = 16 + info.renglones.length * 8 + 12;
+          const x0 = Math.round(Math.max(4, Math.min(W - w - 4, cx - w / 2))), y0 = Math.round(Math.max(18, arriba - h)); // debajo de los avisos
+          ctx.globalAlpha = alfa * 0.94; ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
+          ctx.fillStyle = '#fa39ba'; ctx.fillRect(x0, y0, w, 12); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
+          ctx.globalAlpha = alfa;
+          ctx.font = `8px ${fPixel}`; ctx.fillStyle = '#0a070c'; ctx.fillText(titulo, x0 + w / 2, y0 + 6.5);
+          ctx.font = `6px ${fMono}`; ctx.fillStyle = '#ffd3ee';
+          info.renglones.forEach((r, i) => ctx.fillText(r, x0 + w / 2, y0 + 19 + i * 8));
+          ctx.font = `6px ${fPixel}`; ctx.fillStyle = '#3ddc97'; ctx.fillText('[E] VER EL RESUMEN', x0 + w / 2, y0 + h - 6);
+          continue;
+        }
         const texto = nombreDe(sp).toUpperCase();
         const fs = sp.usuario ? 6 : tY < 2.2 ? 9 : 8;
         ctx.font = `${fs}px ${sp.usuario ? fMono : fPixel}`;
@@ -651,7 +681,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           const tp = TIPO[my * ANCHO + mx];
           for (let j = 0; j < e; j++) for (let i = 0; i < e; i++) {
             const k = (oy + my * e + j) * W + ox + mx * e + i;
-            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 ? 0xff2a2c4a : 0xff46333a;
+            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 || tp === 6 ? 0xff2a2c4a : tp === 5 ? 0xff5a2a6a : 0xff46333a;
           }
         }
         const punto = (x: number, y: number, c: number, r = 1) => {

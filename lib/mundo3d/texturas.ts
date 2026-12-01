@@ -368,10 +368,71 @@ function banderines() {
   return t;
 }
 
+// ── Isla del HackMeThon ────────────────────────────────────────────
+/** Dígitos de 5×7 para grabar el número de cada edición en su pilar. */
+const DIGITOS: Record<string, string[]> = {
+  '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  '1': ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  '2': ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  '.': ['0', '0', '0', '0', '0', '0', '1'],
+};
+function grabar(px: (x: number, y: number, c: number) => void, texto: string, x0: number, y0: number, esc: number, c: number) {
+  let x = x0;
+  for (const ch of texto) {
+    const g = DIGITOS[ch];
+    g.forEach((fila, j) => [...fila].forEach((b, i) => { if (b === '1') for (let v = 0; v < esc; v++) for (let u = 0; u < esc; u++) px(x + i * esc + u, y0 + j * esc + v, c); }));
+    x += (g[0].length + 1) * esc;
+  }
+}
+/** Cuerpo del pilar: sillares oscuros con una veta de fósforo al centro (como un circuito). */
+function pilar() {
+  const { t, rect } = lienzo(P.piedraOsc);
+  for (let fila = 0; fila < 4; fila++) { const off = fila % 2 ? 8 : 0; for (let col = -1; col < 4; col++) rect(col * 22 + off + 1, fila * 16 + 1, 20, 14, P.piedra); }
+  rect(30, 0, 4, T, P.screen); rect(31, 0, 2, T, P.phos);
+  for (let y = 6; y < T; y += 16) { rect(22, y, 9, 1, P.phosDim); rect(33, y + 8, 9, 1, P.phosDim); rect(21, y - 1, 2, 3, P.phosHi); rect(41, y + 7, 2, 3, P.phosHi); }
+  ruido(t, 71, 0.08); rayas(t, 0.88);
+  return t;
+}
+/** Remate del pilar: el número de la edición en neón. */
+function pilarTope(texto: string) {
+  const { t, rect, px } = lienzo(P.screen2);
+  rect(0, 0, T, 3, P.phos); rect(0, T - 3, T, 3, P.phos); rect(0, 5, T, 1, P.phosOsc); rect(0, T - 6, T, 1, P.phosOsc);
+  const ancho = [...texto].reduce((s, ch) => s + (DIGITOS[ch][0].length + 1) * 3, -3);
+  const x0 = ((T - ancho) / 2) | 0, y0 = 22;
+  grabar((x, y, c) => { px(x - 1, y, P.phosOsc); px(x + 1, y, P.phosOsc); px(x, y - 1, P.phosOsc); px(x, y + 1, P.phosOsc); }, texto, x0, y0, 3, 0); // resplandor
+  grabar(px, texto, x0, y0, 3, P.phosHi);
+  return t;
+}
+/** Plaza de la isla: losas de piedra con juntas de fósforo apagado. */
+function plaza() {
+  const { t, rect } = lienzo(hex('#2c2538'));
+  for (let y = 0; y < T; y += 32) for (let x = 0; x < T; x += 32) { rect(x, y, 32, 1, P.phosOsc); rect(x, y, 1, 32, P.phosOsc); }
+  ruido(t, 83, 0.1);
+  return t;
+}
+/** Puente: tablones que cruzan de lado a lado (perpendiculares al paso). */
+function puente() {
+  const { t, rect } = lienzo(P.maderaOsc);
+  for (let x = 0; x < T; x += 16) { rect(x + 1, 0, 13, T, P.madera); rect(x + 1, 0, 1, T, P.maderaClara); }
+  ruido(t, 67, 0.1);
+  return t;
+}
+/** Pedestal frente al pilar: una placa de bronce sobre piedra, con el número de la edición. */
+function pedestal() {
+  const { t, rect, borde, px } = lienzo(0, true);
+  rect(20, 40, 24, 24, P.piedra); rect(18, 38, 28, 3, P.piedraClara); rect(16, 61, 32, 3, P.piedraClara);
+  rect(14, 14, 36, 24, hex('#2a1a12')); borde(14, 14, 36, 24, P.ambar); borde(16, 16, 32, 20, P.ambarOsc);
+  grabar(px, '2.0', 21, 19, 2, P.ambar);
+  rect(20, 33, 24, 1, P.ambarOsc);
+  return t;
+}
+
 export function crearTexturas() {
   return {
-    paredes: { F: faro(), I: interior(), V: ventana(), R: penasco(), E: escalera() } as Record<string, Tex>,
-    suelos: { '.': pisoFaro(), r: rocaSuelo(), d: muelle() } as Record<string, Tex>,
+    paredes: { F: faro(), I: interior(), V: ventana(), R: penasco(), E: escalera(), H: pilar() } as Record<string, Tex>,
+    /** Remate de cada pilar, con el número de su edición. */
+    pilarTope: { hm2: pilarTope('2.0') } as Record<string, Tex>,
+    suelos: { '.': pisoFaro(), r: rocaSuelo(), d: muelle(), h: plaza(), p: puente() } as Record<string, Tex>,
     techo: techo(),
     cielo: cielo(),
     linterna: linterna(false),
@@ -380,6 +441,6 @@ export function crearTexturas() {
     galeria: rejilla(true),
     cupula: cupula(),
     chispa: chispa(),
-    objetos: { bitacora: bitacora(), radio: radio(), carta: carta(), registro: registro(), placa: placa(), letrero: letrero(), tablero: tablero(), escotilla: escotilla(), libro: libro(), foto: foto(), banderines: banderines() } as Record<string, Tex>,
+    objetos: { bitacora: bitacora(), radio: radio(), carta: carta(), registro: registro(), placa: placa(), letrero: letrero(), tablero: tablero(), escotilla: escotilla(), libro: libro(), foto: foto(), banderines: banderines(), pedestal: pedestal() } as Record<string, Tex>,
   };
 }
