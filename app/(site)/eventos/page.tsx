@@ -68,14 +68,7 @@ export default async function Page() {
         </>
       )}
 
-      {p.formatos.length > 0 && (
-        <>
-          <SubHead title="Formatos" sub="Los tipos de encuentro que organizamos." />
-          <div className="grid-4">
-            {p.formatos.map((f, i) => <div key={i} className="card card--glass value"><strong>{f.nombre}</strong><span>{f.descripcion}</span></div>)}
-          </div>
-        </>
-      )}
+      {/* Formatos desactivado por ahora (los textos siguen en Keystatic: Páginas › formatos). */}
       <Cta text="¿Quieres organizar un evento con nosotros?" />
     </PageShell>
   );
