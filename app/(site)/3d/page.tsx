@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { PageShell } from '@/components/Layout';
-import { Mundo3D, type Habitante } from '@/components/Mundo3D';
+import { Mundo3D, type CasaMundo, type Habitante } from '@/components/Mundo3D';
 import type { EquipoHM } from '@/lib/mundo3d/isla-hm';
 import { getSitio } from '@/lib/content';
 import { publicClient } from '@/lib/supabase/public';
@@ -29,11 +29,17 @@ async function getEquiposHM(): Promise<EquipoHM[]> {
   return (data ?? []).map((e) => ({ nombre: e.nombre, logo: e.logo }));
 }
 
+/** Casitas del Barrio (solo de quienes eligieron aparecer en el mundo). */
+async function getCasas(): Promise<CasaMundo[]> {
+  const { data } = await publicClient().from('casas').select('parcela, diseno, perfiles!inner(usuario, en_mundo)').eq('perfiles.en_mundo', true);
+  return (data ?? []).map((c) => ({ u: c.perfiles.usuario, parcela: c.parcela, d: c.diseno }));
+}
+
 export default async function Page() {
-  const [habitantes, s, equiposHM] = await Promise.all([getHabitantes(), getSitio(), getEquiposHM()]);
+  const [habitantes, s, equiposHM, casas] = await Promise.all([getHabitantes(), getSitio(), getEquiposHM(), getCasas()]);
   return (
     <PageShell index={3} bajada="Estás en la linterna de un faro en medio del océano, en plena tormenta. Mira por los vidrios, recorre el sitio o baja al islote." ciudad={s.ciudad}>
-      <Mundo3D comunidad={habitantes} equiposHM={equiposHM} />
+      <Mundo3D comunidad={habitantes} equiposHM={equiposHM} casas={casas} />
       <details className="mundo-lista">
         <summary>¿Prefieres sin 3D? Ver los destinos como lista</summary>
         <ul>

@@ -286,6 +286,14 @@ export function retratoPoste(avatar: string | null, paleta: readonly (string | n
   }
   return t;
 }
+/** Calles y jardines del Barrio: pasto oscuro con briznas y algunas piedras. */
+function barrio() {
+  const { t } = lienzo(hex('#1f3a2e'));
+  const r = rnd(97);
+  for (let i = 0; i < 260; i++) { const x = (r() * T) | 0, y = (r() * T) | 0; t[y * T + x] = r() < 0.5 ? hex('#2a4f3c') : hex('#173026'); }
+  for (let i = 0; i < 5; i++) { const x = (r() * 56) | 0, y = (r() * 58) | 0; for (let j = 0; j < 4; j++) for (let k = 0; k < 6; k++) t[(y + j) * T + x + k] = hex('#3a3248'); }
+  return t;
+}
 /** Plaza de la Comunidad: losas con juntas azules. */
 function plazaCom() {
   const { t, rect } = lienzo(hex('#231f36'));
@@ -457,7 +465,7 @@ export function crearTexturas() {
     paredes: { F: faro(), I: interior(), V: ventana(), R: penasco(), E: escalera(), H: pilar() } as Record<string, Tex>,
     /** Remate de cada pilar, con el número de su edición. */
     pilarTope: { hm2: pilarTope('2.0') } as Record<string, Tex>,
-    suelos: { '.': pisoFaro(), r: rocaSuelo(), d: muelle(), h: plaza(), p: puente(), k: plazaCom() } as Record<string, Tex>,
+    suelos: { '.': pisoFaro(), r: rocaSuelo(), d: muelle(), h: plaza(), p: puente(), k: plazaCom(), b: barrio() } as Record<string, Tex>,
     techo: techo(),
     cielo: cielo(),
     linterna: linterna(false),

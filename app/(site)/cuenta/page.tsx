@@ -8,6 +8,8 @@ import { AvatarEditor } from '@/components/AvatarEditor';
 import { createClient } from '@/lib/supabase/server';
 import { actualizarPerfil, salir } from '@/lib/actions/cuenta';
 import { CampoTags } from '@/components/CampoTags';
+import { CasaEditor } from '@/components/CasaEditor';
+import { DISENO_INICIAL, leerDiseno } from '@/lib/mundo3d/casa';
 import { requireSesion } from '@/lib/auth';
 import { getEventos, getHistorial, ESTADOS, TIPOS } from '@/lib/eventos';
 import { HEAD_CUENTA } from '@/lib/heads';
@@ -17,8 +19,9 @@ export const metadata: Metadata = { title: 'Tu cuenta' };
 export default async function Page() {
   const { user, perfil } = await requireSesion('/cuenta');
   const supabase = await createClient();
-  const [historial, eventos, { data: datos }] = await Promise.all([
+  const [historial, eventos, { data: datos }, { data: casa }] = await Promise.all([
     getHistorial(perfil.id), getEventos(), supabase.from('datos_personales').select('*').eq('perfil_id', perfil.id).maybeSingle(),
+    supabase.from('casas').select('parcela, diseno').eq('perfil_id', perfil.id).maybeSingle(),
   ]);
   const abiertas = eventos.filter((e) => e.estado === 'inscripciones' || e.estado === 'en_curso');
   return (
@@ -57,6 +60,7 @@ export default async function Page() {
 
         <div className="stack">
           <AvatarEditor inicial={perfil.avatar} usuario={perfil.usuario} />
+          <CasaEditor inicial={casa ? leerDiseno(casa.diseno) : DISENO_INICIAL} parcela={casa?.parcela ?? null} />
           <article className="card card--glass value">
             <span className="eyebrow">Tu historial</span>
             <Historial items={historial} constancias vacio="Todavía no participas en ningún evento." />

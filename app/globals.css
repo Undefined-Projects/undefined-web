@@ -1353,3 +1353,15 @@ html.embebido .indice-evento { top: 0; }
 .visitas-fila--hm td { background: rgba(250, 57, 186, 0.1); }
 .visitas-fila--hm .visitas-pista span { background: var(--phos); }
 .visitas-tabla tfoot td { font-weight: 600; border-top: 2px solid var(--rule); color: var(--phos-hi); }
+/* Editor de la casita */
+.casa-editor { display: flex; flex-direction: column; gap: 12px; }
+.casa-vista { width: 100%; height: auto; image-rendering: pixelated; border: 2px solid var(--rule); background: #1a0e2a; }
+.casa-campo { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.casa-campo legend { font: var(--f-label); text-transform: uppercase; color: var(--phos-dim); margin-bottom: 6px; }
+.casa-colores { display: flex; flex-wrap: wrap; gap: 6px; }
+.casa-color { width: 32px; height: 32px; border: 2px solid var(--rule); cursor: pointer; }
+.casa-color[aria-pressed="true"] { outline: 3px solid var(--phos-hi); outline-offset: 2px; }
+.casa-opciones { display: flex; flex-wrap: wrap; gap: 6px; }
+.casa-opcion { padding: 6px 12px; border: 1px solid var(--phos); background: transparent; color: var(--phos-soft); font: 600 13px var(--f-mono); cursor: pointer; }
+.casa-opcion[aria-pressed="true"] { background: var(--phos); color: var(--screen); }
+.casa-acciones { display: flex; flex-wrap: wrap; gap: 8px; }

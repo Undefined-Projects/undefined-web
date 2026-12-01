@@ -19,9 +19,10 @@ import { createClient } from '@/lib/supabase/client';
 import { PALETA } from '@/lib/avatar';
 import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, retratoPoste, rnd, type Tex } from '@/lib/mundo3d/texturas';
 import { crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
+import { buzon, jardin, leerDiseno, texturasCasa } from '@/lib/mundo3d/casa';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
-  ANCHO_PUERTA, MURO, PILARES, PUERTA_BALCON, puestoComunidad, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
+  ANCHO_PUERTA, MURO, PARCELAS, PILARES, PUERTA_BALCON, levantarCasas, puestoComunidad, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
 } from '@/lib/mundo3d/mapa';
 
 const W = 320;
@@ -60,10 +61,10 @@ const RGB = (r: number, g: number, b: number) => (0xff000000 | (Math.max(0, Math
 const TIPO = new Uint8Array(ANCHO * ALTO);
 for (let y = 0; y < ALTO; y++) for (let x = 0; x < ANCHO; x++) {
   const c = MAPA[y][x];
-  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : c === 'h' ? 5 : c === 'p' ? 6 : c === 'k' ? 7 : 4;
+  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : c === 'h' ? 5 : c === 'p' ? 6 : c === 'k' ? 7 : c === 'b' ? 8 : 4;
 }
-const SUELO_CHAR = ['~', '.', 'r', 'd', '', 'h', 'p', 'k'];
-const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8, H: 3.4, A: 2.6, L: 1.7 };
+const SUELO_CHAR = ['~', '.', 'r', 'd', '', 'h', 'p', 'k', 'b'];
+const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8, H: 3.4, A: 2.6, L: 1.7, C: 1.75 };
 /** Qué remate (número de edición) lleva cada pilar, por celda. */
 const TOPE_PILAR = new Map(Object.entries(PILARES).map(([k, p]) => [p.y * ANCHO + p.x, k]));
 type Golpe = { ch: string; perp: number; lado: number; h: number; desde: number; celda: number };
@@ -78,6 +79,8 @@ type Sprite = {
   /** Cuadros de animación (las luces del Arduino, la carrera): se alternan con el tiempo. */
   anim?: Tex[]; fase?: number;
   objeto?: Objeto; usuario?: string; dist?: number;
+  /** Buzón de una casita del Barrio (su usuario está en `usuario`). */
+  casa?: boolean;
 };
 type Interactivo = { etiqueta: string; accion: () => void } | null;
 type Modo = 'inicio' | 'jugando' | 'pausa' | 'terminal';
@@ -101,7 +104,10 @@ const POR_KEYCODE: Record<number, Accion> = { 87: 'adelante', 83: 'atras', 65: '
 const accionDe = (e: KeyboardEvent): Accion | undefined => POR_CODE[e.code] ?? POR_KEY[(e.key ?? '').toLowerCase()] ?? POR_KEYCODE[e.keyCode];
 export type Habitante = { u: string; av: string | null };
 
-export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[]; equiposHM?: EquipoHM[] }) {
+/** Una casita del Barrio: de quién es, en qué parcela y su diseño (jsonb de la tabla casas). */
+export type CasaMundo = { u: string; parcela: number; d: unknown };
+
+export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: Habitante[]; equiposHM?: EquipoHM[]; casas?: CasaMundo[] }) {
   const router = useRouter();
   const stage = useStage();
   const wrap = useRef<HTMLDivElement>(null);
@@ -113,6 +119,8 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
   const [aviso, setAviso] = useState<Interactivo>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [yo, setYo] = useState<{ u: string; av: string | null } | null>(null);
+  const yoRef = useRef<string | null>(null);
+  useEffect(() => { yoRef.current = yo?.u ?? null; }, [yo]);
   const [tactil, setTactil] = useState(false);
   const [mapa, setMapa] = useState(false);
   const tactilRef = useRef(false);
@@ -154,7 +162,8 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
 
   // ── Recursos ─────────────────────────────────────────────────────
   type Nitida = { img: CanvasImageSource; marco: { x0: number; x1: number; y0: number; y1: number } };
-  const recursos = useRef<{ tex: Texturas; sprites: Sprite[]; lamparas: Tex[]; muro: Map<number, Tex>; nitidas: Record<string, Nitida> } | null>(null);
+  type CeldaCasa = { tex: ReturnType<typeof texturasCasa>; i: number; j: number };
+  const recursos = useRef<{ tex: Texturas; sprites: Sprite[]; lamparas: Tex[]; muro: Map<number, Tex>; nitidas: Record<string, Nitida>; casas: Map<number, CeldaCasa> } | null>(null);
   useEffect(() => {
     const tex = crearTexturas();
     const lamparas = Array.from({ length: 8 }, (_, i) => lampara(i / 7)); // 8 niveles de brillo
@@ -176,7 +185,19 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
     ];
     const muro = new Map<number, Tex>();
     const nitidas: Record<string, Nitida> = {};
-    recursos.current = { tex, sprites, lamparas, muro, nitidas };
+    // El Barrio: levanta las casitas en sus parcelas (muros 'C') y pone el buzón con el nombre y el jardín al frente.
+    const validas = casas.filter((c) => PARCELAS[c.parcela]);
+    const ocupadas = levantarCasas(validas.map((c) => c.parcela));
+    for (const p of PARCELAS) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = (p.y + j) * ANCHO + p.x + i; TIPO[k] = MAPA[p.y + j][p.x + i] === 'C' ? 4 : 8; }
+    const casasTex = new Map<number, CeldaCasa>();
+    for (const c of validas) {
+      const p = PARCELAS[c.parcela], d = leerDiseno(c.d), t = texturasCasa(d);
+      for (const [k, v] of ocupadas) if (v.parcela === c.parcela) casasTex.set(k, { tex: t, i: v.i, j: v.j });
+      sprites.push({ tipo: 'retrato', nivel: 'isla', id: `casa-${c.u}`, x: p.x + 0.35, y: p.y + 2.55, tex: buzon(d), escala: 0.55, alto: 0.5 - 0.55 / 2, solido: 0.15, usuario: c.u, casa: true });
+      const jt = jardin(d.jardin);
+      if (jt) sprites.push({ tipo: 'retrato', nivel: 'isla', id: `jardin-${c.u}`, x: p.x + 1.6, y: p.y + 2.45, tex: jt, escala: d.jardin === 3 ? 1.1 : 0.55, alto: 0.5 - (d.jardin === 3 ? 1.1 : 0.55) / 2, solido: d.jardin === 3 ? 0.12 : 0 });
+    }
+    recursos.current = { tex, sprites, lamparas, muro, nitidas, casas: casasTex };
     /** Objeto alto con textura propia (no 64×64): se para en el piso y mide `alto` unidades. */
     const agregar = (o: Objeto, dib: Dibujo | Dibujo[], alto: number) => {
       const cuadros = Array.isArray(dib) ? dib : [dib];
@@ -211,7 +232,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       img.src = '/mundo3d/robot.png';
     }
     return () => { vivo = false; };
-  }, [comunidad, equiposHM]);
+  }, [comunidad, equiposHM, casas]);
 
   useEffect(() => {
     setTactil(window.matchMedia('(pointer: coarse)').matches);
@@ -371,7 +392,8 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
           mejor = o.accion
             ? { etiqueta: `Usar ${o.etiqueta}`, accion: () => cambiarNivel(o.accion === 'bajar' ? 'isla' : 'linterna') }
             : { etiqueta: `Usar ${o.etiqueta}${o.externo ? ' ↗' : ''}`, accion: () => ir(o.href ?? '/', o.externo, o.etiqueta.split(' · ')[1] ?? o.etiqueta) };
-        } else { const u = sp.usuario!; mejor = { etiqueta: `Ver el retrato de @${u}`, accion: () => ir(`/hackers/${u}`, false, `@${u}`) }; }
+        } else if (sp.casa && sp.usuario === yoRef.current) { mejor = { etiqueta: 'Editar tu casita', accion: () => ir('/cuenta#casa', false, 'Tu casita') }; }
+        else { const u = sp.usuario!; mejor = { etiqueta: sp.casa ? `Visitar la casita de @${u}` : `Ver el retrato de @${u}`, accion: () => ir(`/hackers/${u}`, false, `@${u}`) }; }
       }
       mejorD = Math.max(mejorD, 2.2);
       if (s.nivel === 'isla' && mira(CX, CY)) mejor = { etiqueta: 'Subir por la escalera a la linterna', accion: () => cambiarNivel('linterna') };
@@ -552,8 +574,11 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
               c = remate[((((h - u) * T) | 0) & 63) * T + tx];
               buf[k] = ld === 1 ? mult(c, 0.85) : c; cielo[k] = 0; afuera[k] = 0; continue;
             } else {
-              const tt = (alta && u > 1) || ch === 'P' ? tex.paredes.F : ch === 'L' ? recursos.current!.muro.get(celda) ?? tex.paredes.H : ch === 'A' ? tex.paredes.H : tex.paredes[ch];
-              const vv = ch === 'L' ? 1 - u / h : 1 - (u % 1); // el muro de equipos: una sola vez a todo lo alto
+              // Casita: el frente (sur) lleva puerta y ventana; atrás y los costados, su propia textura.
+              const cc = ch === 'C' ? recursos.current!.casas.get(celda) : undefined;
+              const caraCasa = cc && (ld === 1 && ry < 0 ? (cc.i === 0 ? cc.tex.puerta : cc.tex.ventana) : ld === 1 ? cc.tex.atras : cc.tex.lado);
+              const tt = caraCasa ? caraCasa : (alta && u > 1) || ch === 'P' ? tex.paredes.F : ch === 'L' ? recursos.current!.muro.get(celda) ?? tex.paredes.H : ch === 'A' || ch === 'C' ? tex.paredes.H : tex.paredes[ch];
+              const vv = ch === 'L' || ch === 'C' ? 1 - u / h : 1 - (u % 1); // muros que se pintan una sola vez a todo lo alto
               c = tt[(((vv * T) | 0) & 63) * T + tx];
             }
             if (ld === 1) c = mult(c, 0.74);
@@ -948,7 +973,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
           const tp = TIPO[my * ANCHO + mx];
           for (let j = 0; j < e; j++) for (let i = 0; i < e; i++) {
             const k = (oy + my * e + j) * W + ox + mx * e + i;
-            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 || tp === 6 ? 0xff2a2c4a : tp === 5 ? 0xff5a2a6a : tp === 7 ? 0xff6a3a2a : 0xff46333a;
+            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 || tp === 6 ? 0xff2a2c4a : tp === 5 ? 0xff5a2a6a : tp === 7 ? 0xff6a3a2a : tp === 8 ? 0xff2e3a1f : 0xff46333a;
           }
         }
         const punto = (x: number, y: number, c: number, r = 1) => {

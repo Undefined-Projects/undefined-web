@@ -61,6 +61,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"casas": {
+                  Row: {
+                    "actualizada": string,"diseno": NonNullable<Json>,"parcela": number,"perfil_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actualizada"?: string,"diseno": NonNullable<Json>,"parcela": number,"perfil_id": string
+                  }
+                  Update: {
+                    "actualizada"?: string,"diseno"?: NonNullable<Json>,"parcela"?: number,"perfil_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "casas_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: true
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"datos_personales": {
                   Row: {
                     "actualizado_en": string,"carrera": string | null,"codigo_postal": string,"correo_contacto": string,"curp": string,"escuela": string | null,"genero": Database["public"]['Enums']["genero"],"nacimiento": string,"nombre_completo": string,"ocupacion": Database["public"]['Enums']["ocupacion"],"perfil_id": string,"periodo": number | null,"periodo_tipo": Database["public"]['Enums']["periodo_escolar"] | null,"privacidad_aceptada_en": string,"telefono": string,"tutor_autoriza": boolean
@@ -308,6 +328,9 @@ isOneToOne: false
 "es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
+"guardar_casa":
+{ Args: { "p_jardin": number,"p_luz": boolean,"p_pared": number,"p_puerta": number,"p_techo": number,"p_ventana": number }; Returns: number
+                           },
 "inscribirse":
 { Args: { "p_evento": string,"p_responsiva": boolean }; Returns: string
                            },
@@ -316,6 +339,9 @@ isOneToOne: false
                            },
 "nuevo_codigo":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"quitar_casa":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "registrar_visita":
 { Args: { "p_contar"?: boolean,"p_ruta": string }; Returns: number
