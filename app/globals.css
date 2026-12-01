@@ -1369,3 +1369,4 @@ html.embebido .indice-evento { top: 0; }
 .casa-grupo-t { font: 700 13px var(--f-pixel); text-transform: uppercase; color: var(--phos); }
 .casa-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
 .casa-color { width: 28px; height: 28px; }
+.casa-color--igual { background: transparent; color: var(--phos-hi); font: 700 14px var(--f-mono); }

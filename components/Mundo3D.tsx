@@ -19,7 +19,7 @@ import { createClient } from '@/lib/supabase/client';
 import { PALETA } from '@/lib/avatar';
 import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, retratoPoste, rnd, type Tex } from '@/lib/mundo3d/texturas';
 import { crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
-import { buzon, jardin, leerDiseno, texturasCasa } from '@/lib/mundo3d/casa';
+import { buzon, cerca, decoracion, jardin, leerDiseno, texturasCasa } from '@/lib/mundo3d/casa';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
   ANCHO_PUERTA, MURO, PARCELAS, PILARES, PUERTA_BALCON, levantarCasas, puestoComunidad, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
@@ -191,11 +191,14 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     for (const p of PARCELAS) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = (p.y + j) * ANCHO + p.x + i; TIPO[k] = MAPA[p.y + j][p.x + i] === 'C' ? 4 : 8; }
     const casasTex = new Map<number, CeldaCasa>();
     for (const c of validas) {
-      const p = PARCELAS[c.parcela], d = leerDiseno(c.d), t = texturasCasa(d);
+      const p = PARCELAS[c.parcela], d = leerDiseno(c.d), t = texturasCasa(d, c.u);
       for (const [k, v] of ocupadas) if (v.parcela === c.parcela) casasTex.set(k, { tex: t, i: v.i, j: v.j });
       sprites.push({ tipo: 'retrato', nivel: 'isla', id: `casa-${c.u}`, x: p.x + 0.35, y: p.y + 2.55, tex: buzon(d), escala: 0.55, alto: 0.5 - 0.55 / 2, solido: 0.15, usuario: c.u, casa: true });
       const jt = jardin(d.jardin);
       if (jt) sprites.push({ tipo: 'retrato', nivel: 'isla', id: `jardin-${c.u}`, x: p.x + 1.6, y: p.y + 2.45, tex: jt.tex, escala: jt.escala, alto: 0.5 - jt.escala / 2, solido: jt.solido });
+      const dc = decoracion(d.decoracion);
+      if (dc) sprites.push({ tipo: 'retrato', nivel: 'isla', id: `deco-${c.u}`, x: p.x + 2.5, y: p.y + 2.5, tex: dc.tex, escala: dc.escala, alto: 0.5 - dc.escala / 2, solido: dc.solido });
+      if (d.cerca) { const ct = cerca(d); for (const dx of [0.25, 0.75, 1.25, 1.75]) sprites.push({ tipo: 'retrato', nivel: 'isla', id: `cerca-${c.u}-${dx}`, x: p.x + dx, y: p.y + 2.95, tex: ct, escala: 0.5, alto: 0.25, solido: 0 }); }
     }
     recursos.current = { tex, sprites, lamparas, muro, nitidas, casas: casasTex };
     /** Objeto alto con textura propia (no 64×64): se para en el piso y mide `alto` unidades. */
@@ -383,7 +386,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         return d < mejorD && Math.abs(a) < 0.55 ? d : 0;
       };
       for (const sp of recursos.current!.sprites) {
-        if (sp.nivel !== s.nivel || sp.tipo === 'lampara') continue;
+        if (sp.nivel !== s.nivel || sp.tipo === 'lampara' || (!sp.objeto && !sp.usuario)) continue; // plantas, cercas y mascotas: solo decoran
         const d = mira(sp.x, sp.y);
         if (!d) continue;
         mejorD = d;
