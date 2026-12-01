@@ -5,7 +5,8 @@ import { SECTIONS } from '@/lib/sections';
 import { getEquipo, getMision, getNosotros, getSitio, getAliados } from '@/lib/content';
 import { INSTAGRAM, INSTAGRAM_USUARIO } from '@/lib/sections';
 import { TileEnlace } from '@/components/Tile';
-import { getAgenda } from '@/lib/eventos';
+import { getAgenda, getEvento } from '@/lib/eventos';
+import { leerContenido } from '@/lib/contenido-evento';
 import { diaLocal, hora } from '@/lib/hora';
 import { dia, mes } from '@/lib/format';
 import { HeroCarousel } from '@/components/HeroCarousel';
@@ -13,9 +14,16 @@ import { Tile } from '@/components/Tile';
 import { Footer } from '@/components/Layout';
 
 export default async function Home() {
-  const [sitio, nosotros, mision, eventos, equipo, aliados] = await Promise.all([
-    getSitio(), getNosotros(), getMision(), getAgenda(), getEquipo(), getAliados(),
+  const [sitio, nosotros, mision, eventos, equipo, aliados, hm2] = await Promise.all([
+    getSitio(), getNosotros(), getMision(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
   ]);
+  // Acceso directo al resumen del HackMeThon 2.0 (tercera pantalla del carrusel).
+  const hm2c = leerContenido(hm2?.contenido);
+  const resumen = hm2 && hm2.estado === 'finalizada' ? {
+    slug: hm2.slug, nombre: hm2.nombre, subtitulo: hm2c?.subtitulo ?? null, imagen: hm2.imagen,
+    fecha: `${dia(diaLocal(hm2.inicia_en))} ${mes(diaLocal(hm2.inicia_en))}`,
+    cifras: (hm2c?.resumen?.destacados ?? []).slice(0, 3),
+  } : null;
   const destacados = eventos.proximos.filter((e) => e.destacado).slice(0, 3);
   const heroEventos = (destacados.length ? destacados : eventos.proximos.slice(0, 2)).map((e) => ({
     slug: e.slug, nombre: e.nombre, dia: dia(diaLocal(e.inicia_en)), mes: mes(diaLocal(e.inicia_en)),
@@ -38,7 +46,7 @@ export default async function Home() {
 
       <main className="bento">
         <div className="bento-hero">
-          <HeroCarousel tagline={sitio.tagline} manifiesto={sitio.manifiesto} apoyo={sitio.manifiestoApoyo} eventos={heroEventos} />
+          <HeroCarousel tagline={sitio.tagline} manifiesto={sitio.manifiesto} apoyo={sitio.manifiestoApoyo} eventos={heroEventos} resumen={resumen} />
         </div>
 
         <Tile area="nos" lines={S[1].lines} glyph="nosotros" href={S[1].path}>

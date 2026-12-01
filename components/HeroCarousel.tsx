@@ -14,10 +14,13 @@ export type HeroEvent = {
   abiertas?: boolean;
 };
 
-type Props = { tagline: string; manifiesto: string; apoyo: string; eventos: HeroEvent[]; intervalo?: number };
+/** Un evento ya pasado con su resumen (fotos, podio, crónica). */
+export type HeroResumen = { slug: string; nombre: string; subtitulo?: string | null; imagen?: string | null; fecha: string; cifras: [string, string][] };
 
-/** Ficha grande de inicio: carrusel automático (marca → próximos eventos → manifiesto). */
-export function HeroCarousel({ tagline, manifiesto, apoyo, eventos, intervalo = 10 }: Props) {
+type Props = { tagline: string; manifiesto: string; apoyo: string; eventos: HeroEvent[]; resumen?: HeroResumen | null; intervalo?: number };
+
+/** Ficha grande de inicio: carrusel automático (marca → próximos eventos → manifiesto → resumen del último evento). */
+export function HeroCarousel({ tagline, manifiesto, apoyo, eventos, resumen, intervalo = 10 }: Props) {
   const slides: { key: string; label: string; className?: string; node: ReactNode }[] = [
     {
       key: 'marca',
@@ -67,6 +70,28 @@ export function HeroCarousel({ tagline, manifiesto, apoyo, eventos, intervalo = 
         </>
       ),
     },
+    ...(resumen ? [{
+      key: `resumen-${resumen.slug}`,
+      label: `Resumen de ${resumen.nombre}`,
+      className: 'hero-slide--resumen',
+      node: (
+        <>
+          {resumen.imagen && <img className="hero-resumen-fondo" src={resumen.imagen} alt="" aria-hidden="true" />}
+          <div className="hero-top"><span className="chip">Así se vivió · {resumen.fecha}</span></div>
+          <div className="hero-resumen">
+            <h3>{resumen.nombre}</h3>
+            {resumen.subtitulo && <p className="hero-resumen-sub">{resumen.subtitulo}</p>}
+            {resumen.cifras.length > 0 && (
+              <dl className="hero-resumen-cifras">{resumen.cifras.map(([v, k]) => <div key={k}><dt>{v}</dt><dd>{k}</dd></div>)}</dl>
+            )}
+          </div>
+          <div className="hero-bottom">
+            <p>Podio, crónica, fotos y todo lo que pasó esa noche.</p>
+            <SectionLink className="btn btn--accent" href={`/eventos/${resumen.slug}`}>Ver el resumen →</SectionLink>
+          </div>
+        </>
+      ),
+    }] : []),
   ];
   const N = slides.length;
   const [cur, setCur] = useState(0);
