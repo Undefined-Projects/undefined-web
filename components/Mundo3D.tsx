@@ -232,7 +232,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
     document.fonts?.load(`8px ${fPixel}`).catch(() => {});
     /** Nombre corto de cada objeto (lo que va en su letrero). */
     const nombreDe = (sp: Sprite) => sp.objeto ? (sp.objeto.etiqueta.split(' · ')[1] ?? sp.objeto.etiqueta).replace(' @undefinedcuu', '') : sp.usuario ? `@${sp.usuario}` : '';
-    const gotas = Array.from({ length: 240 }, () => ({ x: azar() * W, y: azar() * H, v: 1.6 + azar() * 1.4, l: 3 + ((azar() * 5) | 0) }));
+    const gotas = Array.from({ length: 110 }, () => ({ x: azar() * W, y: azar() * H, v: 1.6 + azar() * 1.4, l: 3 + ((azar() * 5) | 0) }));
     const gotasVidrio = new Uint8Array(4096).map(() => (azar() < 0.018 ? 1 : 0)); // gotas pegadas al vidrio
     let raf = 0;
     let antes = performance.now();
@@ -531,6 +531,43 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       return adentroFaro;
     };
 
+    /**
+     * Haz del faro visto desde el islote: dos conos de luz que salen de la linterna en sentidos opuestos y giran.
+     * Se muestrea cada haz a lo largo de su eje, se proyecta cada muestra como un disco suave y se acumula la luz;
+     * lo que está más cerca (paredes, el faro, la escultura) lo tapa.
+     */
+    const luzHaz = new Float32Array(W * H);
+    const dibujarHaz = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, haz: number) => {
+      luzHaz.fill(0);
+      const inv = 1 / (planeX * dirY - dirX * planeY);
+      let algo = false;
+      for (const ang of [haz, haz + Math.PI]) {
+        const ux = Math.cos(ang), uy = Math.sin(ang);
+        for (let d = 1.7; d < 48; d += 0.5) {
+          const px = CX + ux * d - s.x, py = CY + uy * d - s.y, z = FARO_LUZ_Z - d * 0.035; // baja apenas hacia el horizonte
+          const tX = inv * (dirY * px - dirX * py), tY = inv * (-planeY * px + planeX * py);
+          if (tY < 0.4) continue;
+          const sx = (W / 2) * (1 + tX / tY), sy = hz + ((0.5 - z) * H) / tY;
+          const r = Math.min(48, ((0.25 + d * 0.11) * H) / tY);
+          if (sx + r < 0 || sx - r >= W || sy + r < 0 || sy - r >= H) continue;
+          const fuerza = 0.2 * Math.exp(-d / 26) * Math.min(1, 6 / Math.max(1, r)); // los discos grandes (de cerca) suman menos por pixel
+          for (let y = Math.max(0, (sy - r) | 0); y < Math.min(H, sy + r); y++) for (let x = Math.max(0, (sx - r) | 0); x < Math.min(W, sx + r); x++) {
+            const k = y * W + x;
+            if (prof[k] < tY) continue; // por pixel: un peñasco bajo no tapa un haz que pasa por arriba
+            const q = 1 - Math.hypot(x - sx, y - sy) / r;
+            if (q > 0) { luzHaz[k] += fuerza * q * q; algo = true; }
+          }
+        }
+      }
+      if (!algo) return;
+      for (let i = 0; i < W * H; i++) {
+        const f = Math.min(0.85, luzHaz[i]);
+        if (f < 0.005) continue;
+        const c = buf[i];
+        buf[i] = (0xff000000 | (Math.min(255, ((c >>> 16) & 255) + 170 * f) << 16) | (Math.min(255, ((c >>> 8) & 255) + 225 * f) << 8) | Math.min(255, (c & 255) + 255 * f)) >>> 0;
+      }
+    };
+
     /** El faro completo desde afuera: torre cónica a franjas, balcón con barandal, linterna encendida y cúpula roja. */
     const dibujarFaro = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, t: number) => {
       const ox = s.x - CX, oy = s.y - CY, c0 = ox * ox + oy * oy;
@@ -715,8 +752,8 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       if (s.nivel === 'linterna') dibujarLinterna(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
       else adentro = dibujarIsla(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
 
-      // ── Haz del faro: franja que gira (fuerte en el cielo, tenue sobre el mar)
-      for (let x = 0; x < W; x++) {
+      // ── Haz del faro. En la linterna (estás junto a la lámpara): franja que gira en el cielo. En el islote: ver dibujarHaz.
+      if (s.nivel === 'linterna') for (let x = 0; x < W; x++) {
         const a = s.ang + angCol[x];
         const d = Math.min(Math.abs(Math.atan2(Math.sin(a - haz), Math.cos(a - haz))), Math.abs(Math.atan2(Math.sin(a - haz - Math.PI), Math.cos(a - haz - Math.PI))));
         if (d > 0.24) continue;
@@ -784,6 +821,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
         }
       }
       if (s.nivel === 'linterna') dibujarVidrios(hz, dirX, dirY, planeX, planeY, t);
+      else if (!adentro) dibujarHaz(hz, dirX, dirY, planeX, planeY, haz);
 
       const flash = s.rayo;
       // ── Relámpago: rayo zigzagueante en el cielo
@@ -806,7 +844,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           const gx = (g.x - i * 0.35) | 0, gy = (g.y - i) | 0;
           if (gx < 0 || gx >= W || gy < 0 || gy >= H || (!balcon && !afuera[gy * W + gx])) continue;
           const c = buf[gy * W + gx];
-          buf[gy * W + gx] = (0xff000000 | ((((c >>> 16) & 255) * 0.5 + 110) << 16) | ((((c >>> 8) & 255) * 0.5 + 90) << 8) | ((c & 255) * 0.5 + 95)) >>> 0;
+          buf[gy * W + gx] = (0xff000000 | ((((c >>> 16) & 255) * 0.72 + 58) << 16) | ((((c >>> 8) & 255) * 0.72 + 46) << 8) | ((c & 255) * 0.72 + 50)) >>> 0;
         }
       }
       // ── Destello del relámpago y fundido entre niveles
