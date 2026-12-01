@@ -1320,3 +1320,12 @@ html.embebido .indice-evento { top: 0; }
 .contact-card--link { transition: border-color 120ms linear, box-shadow 120ms linear; }
 .contact-card--link:hover, .contact-card--link:focus-visible { border-color: var(--phos); box-shadow: 0 0 18px rgba(250, 57, 186, 0.35); }
 .contact-accion { margin-top: 4px; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--verde, #3ddc97); }
+/* Equipos del resumen en celular: los premiados de dos en dos; los demás de tres en tres y más compactos. */
+@media (max-width: 639px) {
+  .equipos-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+  .equipos-grid > .equipo-ficha { grid-column: span 2; padding: 10px 4px; gap: 5px; }
+  .equipos-grid > .equipo-ficha--premio { grid-column: span 3; padding: 32px 8px 12px; }
+  .equipos-grid > .equipo-ficha:not(.equipo-ficha--premio) svg { width: 40px; height: 40px; }
+  .equipos-grid > .equipo-ficha:not(.equipo-ficha--premio) strong { font-size: 10px; line-height: 1.25; }
+  .equipos-grid > .equipo-ficha:not(.equipo-ficha--premio) .mono { font-size: 9px; }
+}
