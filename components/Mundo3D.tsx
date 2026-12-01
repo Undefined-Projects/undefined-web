@@ -28,11 +28,29 @@ const H = 200;
 const FOV = 0.66;
 const TORMENTA = [30, 24, 50];
 const OSCURO = [10, 7, 12];
-const ALTURA_FARO = 9;
+const ALTURA_FARO = 14.6; // los ojos en la linterna quedan sobre el balcón del faro (ver FARO_PIEZAS)
 const BANDA = 0.9;        // alto de la linterna en la punta del faro
 const OJO_LINTERNA = ALTURA_FARO - BANDA + 0.5; // altura de los ojos sobre el mar, en la linterna
 const PANELES = 10;       // paneles de vidrio de la linterna
-const PITCH_MIN = -170;   // cuánto se puede mirar hacia abajo (desde el balcón se ve el islote)
+const PITCH_MIN = -170;
+
+/**
+ * El faro visto desde afuera: un faro clásico de franjas rojas y blancas, dibujado de forma analítica (cada rayo contra
+ * conos y cilindros), no con los muros de celdas. Por dentro (planta baja) y para los choques siguen mandando las celdas.
+ * Cada pieza: [radio abajo, radio arriba, z abajo, z arriba, tipo].
+ */
+const FARO_PIEZAS: [number, number, number, number, 'torre' | 'balcon' | 'barandal' | 'linterna' | 'cupula' | 'remate'][] = [
+  [4.4, 2.3, 0, 13.5, 'torre'],
+  [3.0, 3.0, 13.5, 13.72, 'balcon'],
+  [3.0, 3.0, 13.72, 14.15, 'barandal'],
+  [1.6, 1.6, 13.72, 14.95, 'linterna'],
+  [1.85, 0.3, 14.95, 16.65, 'cupula'],
+  [0.3, 0.0, 16.65, 17.05, 'remate'],
+];
+const FARO_R_MAX = 4.4;
+const FARO_LUZ_Z = 14.35; // centro de la linterna (para el halo)
+const FRANJA = 2.15;      // alto de cada franja roja o blanca
+const RGB = (r: number, g: number, b: number) => (0xff000000 | (Math.max(0, Math.min(255, b | 0)) << 16) | (Math.max(0, Math.min(255, g | 0)) << 8) | Math.max(0, Math.min(255, r | 0))) >>> 0;   // cuánto se puede mirar hacia abajo (desde el balcón se ve el islote)
 
 // Celdas del islote: 0 mar · 1 interior/puerta · 2 roca · 3 muelle · 4 muro · 5 plaza del HackMeThon · 6 puente
 const TIPO = new Uint8Array(ANCHO * ALTO);
@@ -124,7 +142,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
     const s = st.current;
     s.fundido = 1;
     s.nivel = nivel;
-    if (nivel === 'isla') { Object.assign(s, { x: INICIO_ISLA.x, y: INICIO_ISLA.y, ang: INICIO_ISLA.ang, pitch: 18 }); avisar('» Bajaste al islote. Mira hacia arriba: el faro sigue encendido.'); }
+    if (nivel === 'isla') { Object.assign(s, { x: INICIO_ISLA.x, y: INICIO_ISLA.y, ang: INICIO_ISLA.ang, pitch: 70 }); avisar('» Bajaste al islote. Mira hacia arriba: el faro sigue encendido.'); }
     else { const [x, y] = polar(2.0, 140); Object.assign(s, { x, y, ang: (140 * Math.PI) / 180, pitch: 0 }); avisar('» De vuelta en la linterna.'); }
   }, [avisar]);
 
@@ -460,6 +478,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           if (sdx < sdy) { sdx += ddx; mx += stx; lado = 0; } else { sdy += ddy; my += sty; lado = 1; }
           if (mx < 0 || my < 0 || mx >= ANCHO || my >= ALTO) break; // mar abierto
           const ch = MAPA[my][mx];
+          if (!adentroFaro && 'FVPIE'.includes(ch)) continue; // desde afuera, el faro se dibuja completo aparte
           if (ch === 'P') { // puerta: solo el dintel; el rayo sigue
             if (!adentroFaro) golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h: ALTURA_FARO, desde: 1, celda: my * ANCHO + mx };
             continue;
@@ -504,11 +523,93 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
             if (ld === 1) c = mult(c, 0.74);
             // La torre del faro se ve completa desde lejos: menos bruma y un poco más de luz.
             buf[k] = alta && !adentroFaro ? niebla(mult(c, 1.35), perp * 0.45, false) : pilar ? niebla(mult(c, 1.2), perp * 0.6, false) : niebla(c, perp, interiorMuro);
-            cielo[k] = 0; if (adentroFaro) afuera[k] = 0;
+            cielo[k] = 0; prof[k] = perp; if (adentroFaro) afuera[k] = 0;
           }
         }
       }
+      if (!adentroFaro) dibujarFaro(hz, dirX, dirY, planeX, planeY, t);
       return adentroFaro;
+    };
+
+    /** El faro completo desde afuera: torre cónica a franjas, balcón con barandal, linterna encendida y cúpula roja. */
+    const dibujarFaro = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, t: number) => {
+      const ox = s.x - CX, oy = s.y - CY, c0 = ox * ox + oy * oy;
+      const haz = t * 0.8;
+      for (let x = 0; x < W; x++) {
+        const cam = (2 * x) / W - 1;
+        const rx = dirX + planeX * cam, ry = dirY + planeY * cam;
+        const a = rx * rx + ry * ry, b = ox * rx + oy * ry;
+        if (c0 - (b * b) / a > FARO_R_MAX * FARO_R_MAX + 0.01 || b > 0 && c0 > FARO_R_MAX * FARO_R_MAX) continue; // el rayo no pasa por el faro
+        const ra = Math.sqrt(a);
+        let base = Infinity;
+        for (let y = 0; y < H; y++) {
+          const m = -(y - hz) / H; // la altura del rayo crece m por cada unidad de distancia
+          let mejorT = Infinity, pieza = -1;
+          for (let i = 0; i < FARO_PIEZAS.length; i++) {
+            const [r0, r1, z0, z1] = FARO_PIEZAS[i];
+            const Q = (r1 - r0) / (z1 - z0), P = r0 - Q * z0;
+            const A = P + 0.5 * Q, B = Q * m;
+            const qa = a - B * B, qb = 2 * (b - A * B), qc = c0 - A * A;
+            // Las dos soluciones (en un cono visto desde abajo, la "cercana" de la fórmula no siempre es la primera): la menor válida.
+            let t1: number, t2: number;
+            if (Math.abs(qa) < 1e-9) { if (Math.abs(qb) < 1e-9) continue; t1 = t2 = -qc / qb; }
+            else { const disc = qb * qb - 4 * qa * qc; if (disc < 0) continue; const sq = Math.sqrt(disc); t1 = (-qb - sq) / (2 * qa); t2 = (-qb + sq) / (2 * qa); if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; } }
+            for (const tt of [t1, t2]) {
+              if (!(tt > 0.05) || tt >= mejorT) continue;
+              const z = 0.5 + m * tt;
+              if (z < z0 || z > z1 || A + B * tt < 0) continue;
+              if (FARO_PIEZAS[i][4] === 'barandal') { // entre barrotes se ve lo de atrás (la linterna)
+                const an = Math.atan2(oy + ry * tt, ox + rx * tt), v = (z - z0) / (z1 - z0);
+                if (!(((an / (Math.PI * 2)) * 40 + 40) % 1 < 0.16 || v > 0.86 || Math.abs(v - 0.45) < 0.07)) continue;
+              }
+              mejorT = tt; pieza = i; break;
+            }
+          }
+          if (pieza < 0) continue;
+          const k = y * W + x;
+          if (mejorT >= prof[k]) continue; // algo más cerca (una roca, un pilar)
+          const px = ox + rx * mejorT, py = oy + ry * mejorT, z = 0.5 + m * mejorT;
+          const ang = Math.atan2(py, px);
+          const [, , pz0, pz1, tipoP] = FARO_PIEZAS[pieza];
+          const v = (z - pz0) / (pz1 - pz0); // 0 abajo · 1 arriba de la pieza
+          // Sombreado de cilindro: más claro de frente, más oscuro en los bordes.
+          const rr = Math.hypot(px, py) || 1;
+          const lam = Math.max(0, -(px * rx + py * ry) / (rr * ra));
+          const luz = 0.38 + 0.62 * lam;
+          let c: number;
+          if (tipoP === 'torre') {
+            const u = ((ang / (Math.PI * 2)) * 48 + 48) % 1; // para detalles alrededor
+            const puerta = Math.abs(Math.atan2(Math.sin(ang - Math.PI / 2), Math.cos(ang - Math.PI / 2))) < 0.24 && z < 1.7;
+            // Ventanitas: marco oscuro y vidrio con luz cálida.
+            let ventana = 0; // 0 nada · 1 marco · 2 vidrio
+            for (const [va, vz] of [[0, 3.2], [Math.PI, 3.2], [-Math.PI / 2, 5.4], [Math.PI / 2, 4.9], [0.9, 7.6], [Math.PI - 0.9, 7.6], [-0.6, 9.8], [Math.PI + 0.6, 9.8], [Math.PI / 2, 11.6]] as const) {
+              const da = Math.abs(Math.atan2(Math.sin(ang - va), Math.cos(ang - va))), dz = Math.abs(z - vz);
+              if (da < 0.075 && dz < 0.32) ventana = Math.max(ventana, da < 0.05 && dz < 0.24 ? 2 : 1);
+            }
+            if (puerta) c = z > 1.55 ? RGB(60 * luz, 56 * luz, 66 * luz) : RGB(14, 10, 18);
+            else if (ventana === 2) c = RGB(255, 205, 120);
+            else if (ventana === 1) c = RGB(22, 18, 26);
+            else if (z < 0.55) c = RGB(92 * luz, 86 * luz, 104 * luz); // basamento de piedra
+            else {
+              const roja = Math.floor((z - 0.55) / FRANJA) % 2 === 0;
+              let r = roja ? 205 : 236, g = roja ? 38 : 230, bb = roja ? 52 : 236;
+              if ((((z - 0.55) * 4) % 1) < 0.07 || (u < 0.04 && Math.floor(z * 4) % 2)) { r *= 0.82; g *= 0.82; bb *= 0.82; } // juntas
+              c = RGB(r * luz, g * luz, bb * luz);
+            }
+          } else if (tipoP === 'balcon') c = RGB(34 * luz + 8, 30 * luz + 8, 40 * luz + 10);
+          else if (tipoP === 'barandal') {
+            c = RGB(28, 24, 34); // barrotes y pasamanos (los huecos ya se descartaron arriba)
+          } else if (tipoP === 'linterna') {
+            const montante = ((ang / (Math.PI * 2)) * 8 + 8) % 1 < 0.08 || v < 0.07 || v > 0.93;
+            const brillo = 0.75 + 0.25 * Math.max(0, Math.cos(ang - haz)) ** 4;
+            c = montante ? RGB(30, 26, 36) : RGB(255 * brillo, 236 * brillo, 170 * brillo);
+            if (!montante) { buf[k] = c; prof[k] = mejorT; cielo[k] = 0; afuera[k] = 0; continue; } // la luz no se apaga con la bruma
+          } else c = RGB(196 * luz, 34 * luz, 46 * luz); // cúpula y remate, rojos
+          buf[k] = niebla(c, mejorT * 0.45, false); prof[k] = mejorT; cielo[k] = 0;
+          if (z < 1) base = Math.min(base, mejorT);
+        }
+        if (base < zbuf[x]) zbuf[x] = base; // tapa a los objetos que quedan detrás
+      }
     };
 
     /**
@@ -635,7 +736,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
         const inv0 = 1 / (planeX * dirY - dirX * planeY);
         const tX = inv0 * (dirY * ox - dirX * oy), tY = inv0 * (-planeY * ox + planeX * oy);
         if (tY > 1) {
-          const sxp = (W / 2) * (1 + tX / tY), syp = hz + ((0.5 - (ALTURA_FARO - BANDA * 0.5)) * H) / tY;
+          const sxp = (W / 2) * (1 + tX / tY), syp = hz + ((0.5 - FARO_LUZ_Z) * H) / tY;
           const hacia = Math.atan2(s.y - CY, s.x - CX);
           const dh = Math.min(Math.abs(Math.atan2(Math.sin(hacia - haz), Math.cos(hacia - haz))), Math.abs(Math.atan2(Math.sin(hacia - haz - Math.PI), Math.cos(hacia - haz - Math.PI))));
           const fuerza = 0.35 + 0.65 * Math.max(0, 1 - dh / 0.5) ** 2;
