@@ -8,7 +8,7 @@ export function Footer({ ciudad }: { ciudad?: string }) {
     <footer className="site-footer mono">
       <span>© {new Date().getFullYear()} Undefined</span>
       <span>{ciudad}</span>
-      <span>www.undfinedclub.org</span>
+      <span>undefinedclub.org</span>
     </footer>
   );
 }

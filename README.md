@@ -1,6 +1,6 @@
 # Undefined · sitio web
 
-Sitio de **undfinedclub.org** hecho con **Next.js 15** (React 19, TypeScript) y un panel de contenido **Keystatic** para editar noticias, eventos, proyectos, equipo y aliados sin tocar código.
+Sitio de **undefinedclub.org** hecho con **Next.js 15** (React 19, TypeScript) y un panel de contenido **Keystatic** para editar noticias, eventos, proyectos, equipo y aliados sin tocar código.
 
 - Inicio con malla de fichas (se abren al pasar el cursor en escritorio y al tocarlas en el celular) y carrusel automático de destacados.
 - Transición 3D entre secciones: un carrusel de páginas en escritorio y un giro de cubo en el celular. Se desactiva sola si el visitante tiene activado "reducir movimiento".
@@ -84,7 +84,7 @@ Copia las llaves que imprime `supabase start` a `.env.local` (ver `.env.example`
 
 1. Sube esta carpeta a un repositorio nuevo en GitHub.
 2. En [vercel.com](https://vercel.com) → *Add New Project* → elige el repositorio → *Deploy*. No hay que configurar nada más para que el sitio funcione.
-3. Conecta tu dominio en *Project → Settings → Domains* (`undfinedclub.org` y `www.undfinedclub.org`) y sigue las instrucciones de DNS que te da Vercel.
+3. Conecta tu dominio en *Project → Settings → Domains* (`undefinedclub.org` y `www.undefinedclub.org`) y sigue las instrucciones de DNS que te da Vercel.
 
 ### Activar el panel en producción
 

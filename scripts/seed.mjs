@@ -29,7 +29,7 @@ write('sitio.yaml', yaml({
   tagline: '[TAGLINE DEL CLUB — una línea que diga qué es Undefined]',
   manifiesto: '[MANIFIESTO — la frase grande que define al club en 2–3 líneas.]',
   manifiestoApoyo: '[Párrafo de apoyo: a quién reúne, qué hacen juntos y por qué importa.]',
-  correo: 'correo@undfinedclub.org',
+  correo: 'correo@undefinedclub.org',
   whatsapp: '[+52 000 000 0000]',
   ciudad: '[Ciudad, País]',
   instagram: 'https://instagram.com/',

@@ -9,7 +9,7 @@ const mono = IBM_Plex_Mono({ subsets: ['latin'], weight: ['400', '500', '600', '
 const pixel = Silkscreen({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-pixel', display: 'swap' });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://www.undfinedclub.org'),
+  metadataBase: new URL('https://undefinedclub.org'),
   title: { default: 'Undefined', template: '%s · Undefined' },
   description: '[TAGLINE DEL CLUB — una línea que diga qué es Undefined]',
   openGraph: { title: 'Undefined', siteName: 'Undefined', locale: 'es_MX', type: 'website' },
