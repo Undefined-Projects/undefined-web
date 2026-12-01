@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: 'Hablemos' };
 
 export default async function Page() {
   const [p, s] = await Promise.all([getPaginas(), getSitio()]);
-  const redes = [['Instagram', s.instagram], ['LinkedIn', s.linkedin], ['TikTok', s.tiktok]].filter(([, u]) => u) as [string, string][];
+  const redes = [['Instagram', s.instagram], ['LinkedIn', s.linkedin]].filter(([, u]) => u) as [string, string][];
   return (
     <PageShell index={8} bajada={p.bajadaContacto} ciudad={s.ciudad}>
       <div className="grid-contact">
