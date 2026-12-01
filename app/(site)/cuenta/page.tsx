@@ -60,7 +60,7 @@ export default async function Page() {
 
         <div className="stack">
           <AvatarEditor inicial={perfil.avatar} usuario={perfil.usuario} />
-          <CasaEditor inicial={casa ? leerDiseno(casa.diseno) : DISENO_INICIAL} parcela={casa?.parcela ?? null} usuario={perfil.usuario} />
+          <CasaEditor inicial={casa ? leerDiseno(casa.diseno) : DISENO_INICIAL} parcela={casa?.parcela ?? null} usuario={perfil.usuario} avatar={perfil.avatar} />
           <article className="card card--glass value">
             <span className="eyebrow">Tu historial</span>
             <Historial items={historial} constancias vacio="Todavía no participas en ningún evento." />

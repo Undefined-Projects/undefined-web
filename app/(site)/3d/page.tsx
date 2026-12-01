@@ -5,7 +5,7 @@ import { Mundo3D, type CasaMundo, type Habitante } from '@/components/Mundo3D';
 import type { EquipoHM } from '@/lib/mundo3d/isla-hm';
 import { getSitio } from '@/lib/content';
 import { publicClient } from '@/lib/supabase/public';
-import { CUPO_COMUNIDAD, OBJETOS } from '@/lib/mundo3d/mapa';
+import { OBJETOS, RETRATOS } from '@/lib/mundo3d/mapa';
 
 export const metadata: Metadata = {
   title: 'Undefined 3D World',
@@ -13,10 +13,10 @@ export const metadata: Metadata = {
 };
 export const revalidate = 600;
 
-/** Quienes aparecen en el mundo (planta baja del faro e isla de la Comunidad): perfiles visibles, primero los que tienen avatar. */
+/** Retratos de la planta baja del faro: perfiles visibles, primero los que tienen avatar. */
 async function getHabitantes(): Promise<Habitante[]> {
   const { data } = await publicClient().from('perfiles').select('usuario, avatar').eq('en_mundo', true)
-    .order('avatar', { ascending: true, nullsFirst: false }).order('creado_en', { ascending: false }).limit(CUPO_COMUNIDAD);
+    .order('avatar', { ascending: true, nullsFirst: false }).order('creado_en', { ascending: false }).limit(RETRATOS.length);
   return (data ?? []).map((p) => ({ u: p.usuario, av: p.avatar }));
 }
 
@@ -31,8 +31,8 @@ async function getEquiposHM(): Promise<EquipoHM[]> {
 
 /** Casitas del Barrio (solo de quienes eligieron aparecer en el mundo). */
 async function getCasas(): Promise<CasaMundo[]> {
-  const { data } = await publicClient().from('casas').select('parcela, diseno, perfiles!inner(usuario, en_mundo)').eq('perfiles.en_mundo', true);
-  return (data ?? []).map((c) => ({ u: c.perfiles.usuario, parcela: c.parcela, d: c.diseno }));
+  const { data } = await publicClient().from('casas').select('parcela, diseno, perfiles!inner(usuario, avatar, en_mundo)').eq('perfiles.en_mundo', true);
+  return (data ?? []).map((c) => ({ u: c.perfiles.usuario, av: c.perfiles.avatar, parcela: c.parcela, d: c.diseno }));
 }
 
 export default async function Page() {

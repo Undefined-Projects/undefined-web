@@ -20,7 +20,7 @@ function pinta(g: CanvasRenderingContext2D, tex: Uint32Array, w: number, h: numb
 }
 
 /** Editor de la casita del Barrio: pisos, techo, material, colores, ventanas, extras y jardín, con la fachada en vivo. */
-export function CasaEditor({ inicial, parcela, usuario }: { inicial: DisenoCasa; parcela: number | null; usuario: string }) {
+export function CasaEditor({ inicial, parcela, usuario, avatar }: { inicial: DisenoCasa; parcela: number | null; usuario: string; avatar: string | null }) {
   const [d, setD] = useState<DisenoCasa>(inicial);
   const [estado, setEstado] = useState<{ ok?: string; error?: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -33,7 +33,7 @@ export function CasaEditor({ inicial, parcela, usuario }: { inicial: DisenoCasa;
     const cielo = g.createLinearGradient(0, 0, 0, H); cielo.addColorStop(0, '#120a20'); cielo.addColorStop(1, '#3a1d4a');
     g.fillStyle = cielo; g.fillRect(0, 0, W, H);
     g.fillStyle = '#1f3a2e'; g.fillRect(0, H - suelo, W, suelo); g.fillStyle = '#2a4f3c'; for (let x = 0; x < W; x += 6) g.fillRect(x, H - suelo, 3, 2);
-    const t = texturasCasa(d, usuario), th = t.frenteIzq.th;
+    const t = texturasCasa(d, usuario, avatar), th = t.frenteIzq.th;
     const e = Math.min(2.4, (H - suelo - 14) / th);
     const x0 = (W - T * 2 * e) / 2, y0 = H - suelo - th * e + 6;
     ([t.frenteIzq, t.frenteDer] as Cara[]).forEach((c, i) => pinta(g, c.tex, T, th, x0 + i * T * e, y0, e));
@@ -44,7 +44,12 @@ export function CasaEditor({ inicial, parcela, usuario }: { inicial: DisenoCasa;
     const dc = decoracion(d.decoracion);
     if (dc) { const es = ej * dc.escala / 0.55; pinta(g, dc.tex, T, T, W - T * es - 4, H - suelo - T * es + 12, es); }
     if (d.cerca) { const ct = cerca(d); for (let x = -10; x < W; x += T * 1.2) pinta(g, ct, T, T, x, H - T * 1.2 + 6, 1.2); }
-  }, [d, usuario]);
+    // Costado (con tu avatar), chico en la esquina
+    const ec = Math.min(1.1, 120 / th), gx = 8, gy = 8;
+    g.fillStyle = 'rgba(10,7,12,.75)'; g.fillRect(gx - 4, gy - 4, T * ec + 8, th * ec + 22);
+    pinta(g, t.lado.tex, T, th, gx, gy, ec);
+    g.fillStyle = '#ffd3ee'; g.font = '600 10px monospace'; g.fillText('COSTADO', gx, gy + th * ec + 13);
+  }, [d, usuario, avatar]);
 
   const guardar = async () => {
     setOcupado(true); setEstado(null);

@@ -17,12 +17,12 @@ import { useStage } from './Stage';
 import { PixelAvatar } from './PixelAvatar';
 import { createClient } from '@/lib/supabase/client';
 import { PALETA } from '@/lib/avatar';
-import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, retratoPoste, rnd, type Tex } from '@/lib/mundo3d/texturas';
+import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, rnd, type Tex } from '@/lib/mundo3d/texturas';
 import { crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
 import { buzon, cerca, decoracion, jardin, leerDiseno, texturasCasa } from '@/lib/mundo3d/casa';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
-  ANCHO_PUERTA, MURO, PARCELAS, PILARES, PUERTA_BALCON, levantarCasas, puestoComunidad, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
+  ANCHO_PUERTA, MURO, PARCELAS, PILARES, PUERTA_BALCON, levantarCasas, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
 } from '@/lib/mundo3d/mapa';
 
 const W = 320;
@@ -105,7 +105,7 @@ const accionDe = (e: KeyboardEvent): Accion | undefined => POR_CODE[e.code] ?? P
 export type Habitante = { u: string; av: string | null };
 
 /** Una casita del Barrio: de quién es, en qué parcela y su diseño (jsonb de la tabla casas). */
-export type CasaMundo = { u: string; parcela: number; d: unknown };
+export type CasaMundo = { u: string; av: string | null; parcela: number; d: unknown };
 
 export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: Habitante[]; equiposHM?: EquipoHM[]; casas?: CasaMundo[] }) {
   const router = useRouter();
@@ -176,11 +176,6 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       ...comunidad.slice(0, RETRATOS.length).map((h, i) => ({
         tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `r-${h.u}`, x: RETRATOS[i][0], y: RETRATOS[i][1], tex: retrato(h.av, PALETA), escala: 0.42, alto: -0.06, solido: 0, usuario: h.u,
       })),
-      // Isla de la Comunidad: un retrato de pie por persona.
-      ...comunidad.flatMap((h, i) => {
-        const p = puestoComunidad(i);
-        return p ? [{ tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `rc-${h.u}`, x: p.x, y: p.y, tex: retratoPoste(h.av, PALETA), escala: 0.8, alto: 0.1, solido: 0.18, usuario: h.u }] : [];
-      }),
       { tipo: 'lampara', nivel: 'linterna', id: 'lampara', x: CX, y: CY, tex: lamparas[4], escala: 1.35, alto: -0.17, solido: 0 },
     ];
     const muro = new Map<number, Tex>();
@@ -191,7 +186,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     for (const p of PARCELAS) for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const k = (p.y + j) * ANCHO + p.x + i; TIPO[k] = MAPA[p.y + j][p.x + i] === 'C' ? 4 : 8; }
     const casasTex = new Map<number, CeldaCasa>();
     for (const c of validas) {
-      const p = PARCELAS[c.parcela], d = leerDiseno(c.d), t = texturasCasa(d, c.u);
+      const p = PARCELAS[c.parcela], d = leerDiseno(c.d), t = texturasCasa(d, c.u, c.av);
       for (const [k, v] of ocupadas) if (v.parcela === c.parcela) casasTex.set(k, { tex: t, i: v.i, j: v.j });
       sprites.push({ tipo: 'retrato', nivel: 'isla', id: `casa-${c.u}`, x: p.x + 0.35, y: p.y + 2.55, tex: buzon(d), escala: 0.55, alto: 0.5 - 0.55 / 2, solido: 0.15, usuario: c.u, casa: true });
       const jt = jardin(d.jardin);
@@ -582,7 +577,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
               // Casita: el frente (sur) lleva puerta y ventana; atrás y los costados, su propia textura.
               const cc = ch === 'C' ? recursos.current!.casas.get(celda) : undefined;
               if (cc) {
-                const t = cc.tex, cara = ld === 1 ? (ry < 0 ? (cc.i === 0 ? t.frenteIzq : t.frenteDer) : (cc.i === 1 ? t.atrasIzq : t.atrasDer)) : t.lado;
+                const t = cc.tex, cara = ld === 1 ? (ry < 0 ? (cc.i === 0 ? t.frenteIzq : t.frenteDer) : (cc.i === 1 ? t.atrasIzq : t.atrasDer)) : cc.j === 1 ? t.lado : t.ladoFondo; // el avatar, en la mitad del costado que da a la calle
                 const fila = Math.min(cara.th - 1, Math.max(0, ((1 - u / h) * cara.th) | 0));
                 c = cara.tex[fila * T + Math.min(T - 1, (vista * T) | 0)];
                 if (c >>> 24 === 0) continue; // techo a dos aguas y huecos del barandal: se ve lo de atrás

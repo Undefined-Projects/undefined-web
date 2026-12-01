@@ -6,6 +6,8 @@
  * Los pixeles transparentes (alfa 0) se saltan: así se recorta el techo a dos aguas o el barandal de la azotea.
  * Sin dependencias del navegador: lo usan el motor 3D y el editor de /cuenta.
  */
+import { PALETA } from '@/lib/avatar';
+
 export const T = 64;
 export type Tex = Uint32Array;
 
@@ -159,6 +161,13 @@ const LETRAS: Record<string, string> = {
   '4': '101101111001001', '5': '111100110001110', '6': '011100110101010', '7': '111001010010010', '8': '010101010101010', '9': '010101011001110',
   '@': '010101111100011', '_': '000000000000111', '-': '000000111000000', '.': '000000000000010',
 };
+/** El avatar 16×16 de la persona, a 2× y enmarcado, en el piso de arriba de los costados. */
+function logo(L: L, d: DisenoCasa, y0: number, avatar: string) {
+  const m = col(d.marco), x0 = 14, yy = y0 + 12;
+  L.rect(x0 - 3, yy - 3, 38, 38, m); L.rect(x0 - 2, yy - 2, 36, 36, mult(m, 0.6)); L.rect(x0 - 1, yy - 1, 34, 34, hex('#1a0e20'));
+  for (let i = 0; i < 256; i++) { const c = PALETA[parseInt(avatar[i], 16)]; if (c) L.rect(x0 + (i % 16) * 2, yy + ((i / 16) | 0) * 2, 2, 2, hex(c)); }
+  if (d.neon) { const ne = col(d.neonColor); L.rect(x0 - 3, yy - 4, 38, 1, ne); L.rect(x0 - 3, yy + 35, 38, 1, ne); }
+}
 /** Placa con el nombre sobre la puerta: un letrero de 128 px repartido entre las dos mitades del frente. */
 function placa(izq: L, der: L, d: DisenoCasa, y0: number, texto: string) {
   const s = texto.toLowerCase().slice(0, 25), e = s.length <= 14 ? 2 : 1; // letras al doble si el nombre cabe
@@ -175,11 +184,11 @@ export type Cara = { tex: Tex; th: number };
  * Las caras de una casita, ya vistas "de izquierda a derecha" por quien las mira de frente:
  * frente (sur) izq/der, atrás (norte) izq/der y costados.
  */
-export function texturasCasa(d: DisenoCasa, usuario = ''): { frenteIzq: Cara; frenteDer: Cara; atrasIzq: Cara; atrasDer: Cara; lado: Cara; h: number } {
+export function texturasCasa(d: DisenoCasa, usuario = '', avatar: string | null = null): { frenteIzq: Cara; frenteDer: Cara; atrasIzq: Cara; atrasDer: Cara; lado: Cara; ladoFondo: Cara; h: number } {
   const RH = alturaTecho(d), th = RH + d.pisos * T;
-  const cara = (tipo: 'fi' | 'fd' | 'ai' | 'ad' | 'l', semilla: number): Cara => {
+  const cara = (tipo: 'fi' | 'fd' | 'ai' | 'ad' | 'l' | 'l2', semilla: number): Cara => {
     const L = lienzo(th);
-    techo(L, d, tipo === 'l' ? 'recto' : tipo === 'fi' || tipo === 'ai' ? 'izq' : 'der');
+    techo(L, d, tipo === 'l' || tipo === 'l2' ? 'recto' : tipo === 'fi' || tipo === 'ai' ? 'izq' : 'der');
     for (let n = 0; n < d.pisos; n++) {
       const y0 = RH + (d.pisos - 1 - n) * T; // n = 0 es la planta baja (abajo)
       material(L, d, y0, semilla * 7 + n, n === 0);
@@ -188,6 +197,7 @@ export function texturasCasa(d: DisenoCasa, usuario = ''): { frenteIzq: Cara; fr
       if (tipo === 'fi' && n === 0) { puerta(L, d, y0); if (d.toldo) toldo(L, d, y0); }
       else if (tipo === 'fi' && d.balcon) puerta(L, d, y0, true);
       else if (tipo === 'ai' || tipo === 'ad') { if (n > 0 || tipo === 'ad') ventana(L, d, 32, y0 + 30); }
+      else if (tipo === 'l' && n === d.pisos - 1 && avatar && /^[0-9a-f]{256}$/.test(avatar)) logo(L, d, y0, avatar); // tu avatar en el costado
       else ventana(L, d, 32, y0 + 30);
       if (n > 0 && d.balcon && (tipo === 'fi' || tipo === 'fd')) balcon(L, d, y0);
       if (n === 0 && d.porche && (tipo === 'fi' || tipo === 'fd')) { // porche: columnas en las orillas y viga
@@ -212,7 +222,7 @@ export function texturasCasa(d: DisenoCasa, usuario = ''): { frenteIzq: Cara; fr
     const envolver = (c: Cara): L => ({ t: c.tex as L["t"], h: c.th, px: (x, y, v) => { if (x >= 0 && y >= 0 && x < T && y < c.th) c.tex[(y | 0) * T + (x | 0)] = v; }, rect: () => {} });
     placa(envolver(fi), envolver(fd), d, RH + (d.pisos - 1) * T, usuario);
   }
-  return { frenteIzq: fi, frenteDer: fd, atrasIzq: cara('ai', 3), atrasDer: cara('ad', 4), lado: cara('l', 5), h: alturaCasa(d) };
+  return { frenteIzq: fi, frenteDer: fd, atrasIzq: cara('ai', 3), atrasDer: cara('ad', 4), lado: cara('l', 5), ladoFondo: cara('l2', 6), h: alturaCasa(d) };
 }
 
 // ── Sprites del jardín ─────────────────────────────────────────────
