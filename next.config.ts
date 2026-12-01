@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     return [
       { source: '/noticias', destination: 'https://www.instagram.com/undefinedcuu/', permanent: false },
       { source: '/noticias/:slug*', destination: 'https://www.instagram.com/undefinedcuu/', permanent: false },
+      // Misión y visión desactivada por ahora: su lugar es la Comunidad.
+      { source: '/mision', destination: '/comunidad', permanent: false },
       // Nuestro trabajo desactivado por ahora: lleva al Undefined 3D World.
       { source: '/trabajo', destination: '/3d', permanent: false },
       { source: '/trabajo/:slug*', destination: '/3d', permanent: false },

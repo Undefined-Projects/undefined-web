@@ -144,7 +144,7 @@ export const OBJETOS: Objeto[] = [
   // Linterna (lobby)
   // Recorriendo el círculo desde la puerta del balcón (sur, 90°) en sentido horario:
   { id: 'nosotros-l', nivel: 'linterna', ...xy(polar(3.25, 118)), etiqueta: 'la placa del faro · Quiénes somos', href: '/nosotros', sprite: 'placa' },
-  { id: 'mision', nivel: 'linterna', ...xy(polar(3.25, 168)), etiqueta: 'el libro del farero · Misión y visión', href: '/mision', sprite: 'libro' },
+  { id: 'mision', nivel: 'linterna', ...xy(polar(3.25, 168)), etiqueta: 'el libro del farero · Comunidad', href: '/comunidad', sprite: 'libro' },
   { id: 'eventos', nivel: 'linterna', ...xy(polar(3.25, 196)), etiqueta: 'la bitácora · Eventos', href: '/eventos', sprite: 'bitacora' },
   { id: 'hackmethon', nivel: 'linterna', ...xy(polar(3.25, 224)), etiqueta: 'la carta náutica · HackMeThon', href: '/hackmethon', sprite: 'carta' },
   { id: 'equipo', nivel: 'linterna', ...xy(polar(3.25, 252)), etiqueta: 'la foto del equipo · Equipo', href: '/equipo', sprite: 'foto' },

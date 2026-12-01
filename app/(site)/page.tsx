@@ -2,7 +2,7 @@
 export const revalidate = 3600;
 
 import { SECTIONS } from '@/lib/sections';
-import { getEquipo, getMision, getNosotros, getSitio, getAliados } from '@/lib/content';
+import { getEquipo, getNosotros, getSitio, getAliados } from '@/lib/content';
 import { INSTAGRAM, INSTAGRAM_USUARIO } from '@/lib/sections';
 import { TileEnlace } from '@/components/Tile';
 import { getAgenda, getEvento } from '@/lib/eventos';
@@ -11,12 +11,13 @@ import { publicClient } from '@/lib/supabase/public';
 import { diaLocal, hora } from '@/lib/hora';
 import { dia, mes } from '@/lib/format';
 import { HeroCarousel } from '@/components/HeroCarousel';
+import { PixelAvatar } from '@/components/PixelAvatar';
 import { Tile } from '@/components/Tile';
 import { Footer } from '@/components/Layout';
 
 export default async function Home() {
-  const [sitio, nosotros, mision, eventos, equipo, aliados, hm2] = await Promise.all([
-    getSitio(), getNosotros(), getMision(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
+  const [sitio, nosotros, eventos, equipo, aliados, hm2] = await Promise.all([
+    getSitio(), getNosotros(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
   ]);
   // Pantalla de comunidad del carrusel: algunos avatares públicos.
   const { data: gente } = await publicClient().from('perfiles')
@@ -59,9 +60,12 @@ export default async function Home() {
           <p>{nosotros.resumen}</p>
         </Tile>
 
-        <Tile area="mis" lines={S[2].lines} glyph="mision" href={S[2].path}>
-          <div className="kv"><span className="kv-k">Misión</span><p>{mision.mision}</p></div>
-          <div className="kv"><span className="kv-k">Visión</span><p>{mision.vision}</p></div>
+        {/* Misión y visión desactivada por ahora: su lugar es la Comunidad. */}
+        <Tile area="mis" lines={S[2].lines} glyph="comunidad" href={S[2].path}>
+          <p className="tile-lema">Crea tu cuenta, diseña tu avatar de pixel y forma parte del mundo de Undefined.</p>
+          {comunidad.avatares.length > 0 && (
+            <div className="mini-avatares">{comunidad.avatares.map((a) => <PixelAvatar key={a.usuario} avatar={a.avatar} usuario={a.usuario} size={36} round={false} />)}</div>
+          )}
         </Tile>
 
         {/* Nuestro trabajo desactivado por ahora: la ficha lleva al Undefined 3D World. */}

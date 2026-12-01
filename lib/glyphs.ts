@@ -14,6 +14,7 @@ export const GLYPHS: Record<GlyphName, { d: string; dots: [number, number, numbe
     d: 'M34 16 H62 A18 18 0 0 1 80 34 V62 A18 18 0 0 1 62 80 H34 A18 18 0 0 1 16 62 V34 A18 18 0 0 1 34 16 Z M63 48 A15 15 0 1 1 33 48 A15 15 0 1 1 63 48 Z',
     dots: [[66, 30, 4.5]],
   },
+  comunidad: { d: 'M48 26 L20 70 H76 Z', dots: [[48, 22, 9], [18, 72, 9], [78, 72, 9]] },
   equipo: { d: 'M12 86 V60 H44 V86 M52 86 V60 H84 V86', dots: [[28, 32, 8], [68, 32, 8]] },
   aliados: { d: 'M38 58 H14 V14 H58 V38 M58 38 H82 V82 H38 V58', dots: [[48, 48, 6]] },
   contacto: { d: 'M26 64 H14 V14 H82 V64 H50 V80 H30 V70', dots: [[34, 40, 5], [48, 40, 5], [62, 40, 5]] },

@@ -23,7 +23,7 @@ export function Crt() {
   );
 }
 
-const CORTOS = ['Inicio', 'Nosotros', 'Misión', '3D World', 'Eventos', 'Instagram', 'Equipo', 'Aliados', 'Contacto'];
+const CORTOS = ['Inicio', 'Nosotros', 'Comunidad', '3D World', 'Eventos', 'Instagram', 'Equipo', 'Aliados', 'Contacto'];
 
 export function MenuBar() {
   const pathname = usePathname();
@@ -54,7 +54,6 @@ export function MenuBar() {
         </SectionLink>
       ))}
       <SectionLink href="/hackmethon" aria-current={pathname.startsWith('/hackmethon') ? 'page' : undefined}><b>◆</b>Hack(me)thon</SectionLink>
-      <SectionLink href="/comunidad" aria-current={pathname === '/comunidad' ? 'page' : undefined}><b>◎</b>Comunidad</SectionLink>
     </>
   );
 

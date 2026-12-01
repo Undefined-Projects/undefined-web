@@ -1,5 +1,5 @@
 export type GlyphName =
-  | 'nosotros' | 'mision' | 'trabajo' | 'mundo3d' | 'eventos' | 'noticias' | 'instagram' | 'equipo' | 'aliados' | 'contacto';
+  | 'nosotros' | 'mision' | 'comunidad' | 'trabajo' | 'mundo3d' | 'eventos' | 'noticias' | 'instagram' | 'equipo' | 'aliados' | 'contacto';
 
 export type Section = {
   index: number;
@@ -31,7 +31,8 @@ export const SECTIONS: Section[] = [
   { index: 0, path: '/', num: '01', title: 'Undefined', lines: ['Undefined'], bg: base },
   { index: 1, path: '/nosotros', num: '02', title: 'Quiénes somos', lines: ['Quiénes', 'somos'], glyph: 'nosotros',
     bg: [g('85%', '10%', pink, 0.14), g('5%', '95%', blue, 0.122), g('45%', '50%', violet, 0.158), base].join(', ') },
-  { index: 2, path: '/mision', num: '03', title: 'Misión y visión', lines: ['Misión', 'y visión'], glyph: 'mision',
+  // Misión y visión desactivada por ahora: su lugar es la Comunidad (/mision redirige a /comunidad, ver next.config.ts).
+  { index: 2, path: '/comunidad', num: '03', title: 'Comunidad', lines: ['Comunidad'], glyph: 'comunidad',
     bg: [g('10%', '10%', blue, 0.14), g('95%', '90%', pink, 0.122), g('45%', '50%', violet, 0.158), base].join(', ') },
   // Nuestro trabajo desactivado por ahora: la sección es el Undefined 3D World (/trabajo redirige a /3d, ver next.config.ts).
   { index: 3, path: '/3d', num: '04', title: 'Undefined 3D World', lines: ['Undefined', '3D World'], glyph: 'mundo3d',

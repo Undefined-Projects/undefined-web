@@ -1225,3 +1225,6 @@ html.embebido .indice-evento { top: 0; }
 .hero-avatares svg { flex: none; }
 .hero-avatares svg { border: 1px solid var(--rule); background: rgba(0, 0, 0, 0.35); }
 .hero-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
+.mini-avatares { display: flex; flex-wrap: wrap; gap: 6px; }
+.mini-avatares svg { border: 1px solid var(--rule); background: rgba(0, 0, 0, 0.35); }
+.tile[style*="grid-area: mis"] .tile-glyph, .tile[style*="grid-area:mis"] .tile-glyph { width: 62px; height: 62px; }
