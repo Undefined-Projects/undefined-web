@@ -7,7 +7,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 html,body{width:1080px;height:1920px;background:transparent;overflow:hidden}
 .capa{position:absolute;inset:0;display:none}
-body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="t1"] #t1, body[data-capa="t2"] #t2, body[data-capa="t3"] #t3, body[data-capa="t4"] #t4, body[data-capa="t5"] #t5, body[data-capa="fin"] #fin{display:block}
+body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="t1"] #t1, body[data-capa="t2"] #t2, body[data-capa="t3"] #t3, body[data-capa="t4"] #t4, body[data-capa="t5"] #t5, body[data-capa="t6"] #t6, body[data-capa="t7"] #t7, body[data-capa="t8"] #t8, body[data-capa="t9"] #t9, body[data-capa="fin"] #fin, body[data-capa="boot"] #boot{display:block}
 /* Monitor: donde va el video (1000×625 en x=40, y=620) */
 #fondo{background:var(--mueble)}
 #vidrio{position:absolute;left:24px;top:24px;right:24px;bottom:24px;background:var(--screen);border:3px solid var(--phos);overflow:hidden;
@@ -23,6 +23,8 @@ body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="
 #oia{position:absolute;left:24px;right:24px;bottom:24px;height:52px;border-top:1px solid rgba(250,57,186,.4);display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:400 20px var(--px);letter-spacing:2px;color:var(--soft);background:var(--screen)}
 #oia b{font-weight:400;color:var(--phos)}
 #oia .ok::before{content:"";display:inline-block;width:12px;height:12px;margin-right:10px;background:var(--verde);box-shadow:0 0 10px var(--verde)}
+.slot-lbl{position:absolute;left:0;right:0;top:1594px;text-align:center;font:400 22px var(--px);letter-spacing:4px;color:var(--hi);text-shadow:0 0 12px rgba(250,57,186,.8)}
+.slot{position:absolute;left:126px;right:126px;top:1624px;height:136px;border:4px dashed var(--phos);background:repeating-linear-gradient(-45deg,rgba(250,57,186,.10) 0 14px,transparent 14px 28px);box-shadow:0 0 30px rgba(250,57,186,.35)}
 .key{position:absolute;left:70px;right:70px;top:1660px;height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;background-color:var(--phos);background-image:var(--rayas);color:var(--screen);box-shadow:10px 10px 0 var(--blue),0 0 40px rgba(250,57,186,.55)}
 .key b{font:700 50px/1 var(--mono)}
 .key small{font:700 20px var(--mono);letter-spacing:4px}
@@ -48,13 +50,20 @@ body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="
 #fin .centro .yo{width:170px;height:170px;border:6px dashed var(--hi);border-radius:50%;display:grid;place-items:center;font:700 96px var(--px);color:var(--phos);background:rgba(250,57,186,.1)}
 #fin .centro .tu{font:700 30px var(--px);background:var(--phos);color:var(--screen);padding:6px 22px}
 #fin .centro p{font:500 34px/1.35 var(--mono);color:var(--hi)}
+#boot{background:transparent}
+#boot .term{position:absolute;left:70px;right:70px;top:640px}
+#boot .ln{font:500 34px/1.7 var(--mono);color:var(--soft);opacity:0;animation:aparece .01s steps(1) forwards;animation-delay:calc(var(--d) * .42s + .2s)}
+#boot .ln b{color:var(--phos)} #boot .ok{color:var(--verde)}
+#boot .big{margin-top:40px;font:700 120px/1 var(--px);color:var(--hi);text-shadow:7px 7px 0 var(--blue),0 0 30px rgba(250,57,186,.9);opacity:0;animation:aparece .01s steps(1) forwards;animation-delay:calc(var(--d) * .42s + .2s)}
+@keyframes aparece{to{opacity:1}}
+body.quieto #boot *{animation:none!important;opacity:1!important}
 </style></head>
 <body data-capa="fondo">
 <div class="capa" id="fondo">
   <div id="vidrio"><svg id="pistas" width="1032" height="1872"></svg></div>
   <div id="barra"><span class="esq"></span><span>UNDEFINED.SAS</span><span style="opacity:.6">·</span><span>3D WORLD</span><span class="der">COMUNIDAD</span></div>
   <p id="rec"><b>●</b> REC · GRABADO EN VIVO</p><p id="rec2">UNDEFINEDCLUB.ORG/3D</p>
-  <div class="key"><b>undefinedclub.org/registro</b><small>ENLACE EN NUESTRO PERFIL</small></div>
+  <p class="slot-lbl">▼ REGÍSTRATE AQUÍ ▼</p><div class="slot"></div>
   <div id="oia"><span class="ok">EN LÍNEA</span><span><b>@UNDEFINEDCUU</b></span><span>DEFINED YOUR UNDEFINED</span></div>
 </div>
 <div class="capa" id="marco">
@@ -63,15 +72,30 @@ body[data-capa="fondo"] #fondo, body[data-capa="marco"] #marco, body[data-capa="
   <span class="esq" style="left:22px;top:1238px;border-right:0;border-top:0"></span><span class="esq" style="left:1032px;top:1238px;border-left:0;border-top:0"></span>
 </div>
 <div class="capa" id="t1"><div class="arriba"><p class="lbl">// ESCENA 01 · <span>LA LINTERNA</span></p><h1>Undefined<br><span>3D World</span></h1></div>
-  <p class="abajo">Un faro en medio de la tormenta. <b>Así se ve nuestro sitio en 3D.</b></p></div>
-<div class="capa" id="t2"><div class="arriba"><p class="lbl">// ESCENA 02 · <span>EL FARO</span></p><h1>Todo el<br><span>sitio en 3D</span></h1></div>
-  <p class="abajo">Cada objeto abre una sección: <b>eventos, equipo, aliados</b> y más.</p></div>
-<div class="capa" id="t3"><div class="arriba"><p class="lbl">// ESCENA 03 · <span>LA ISLA DEL HACKMETHON</span></p><h1>Nuestros<br><span>eventos</span></h1></div>
-  <p class="abajo">El robot, el podio y los <b>39 equipos</b> del HackMeThon 2.0.</p></div>
-<div class="capa" id="t4"><div class="arriba"><p class="lbl">// ESCENA 04 · <span>EL PUENTE</span></p><h1>Un puente a<br><span>la comunidad</span></h1></div>
-  <p class="abajo">Una isla con el <b>retrato de cada persona</b> de Undefined.</p></div>
-<div class="capa" id="t5"><div class="arriba"><p class="lbl">// ESCENA 05 · <span>LA COMUNIDAD</span></p><h1>Tu retrato<br><span>va aquí</span></h1></div>
+  <p class="abajo">Un faro perdido en medio de <b>la tormenta</b>.</p></div>
+<div class="capa" id="t2"><div class="arriba"><p class="lbl">// ESCENA 02 · <span>EL BALCÓN</span></p><h1>Asómate<br><span>al vacío</span></h1></div>
+  <p class="abajo">Allá abajo: <b>el muelle, los puentes y las islas</b>.</p></div>
+<div class="capa" id="t3"><div class="arriba"><p class="lbl">// ESCENA 03 · <span>EL FARO</span></p><h1>Todo el sitio<br><span>en 3D</span></h1></div>
+  <p class="abajo">Cada objeto abre una sección: <b>eventos, equipo, aliados</b>.</p></div>
+<div class="capa" id="t4"><div class="arriba"><p class="lbl">// ESCENA 04 · <span>LA ISLA DEL HACKMETHON</span></p><h1>Aquí viven<br><span>los eventos</span></h1></div>
+  <p class="abajo">Cada edición del HackMeThon deja <b>su pilar</b>.</p></div>
+<div class="capa" id="t5"><div class="arriba"><p class="lbl">// ESCENA 05 · <span>LA MÁQUINA</span></p><h1>HackMeThon<br><span>2.0</span></h1></div>
+  <p class="abajo"><b>107 participantes · 39 equipos</b> · 6 horas operando una máquina.</p></div>
+<div class="capa" id="t6"><div class="arriba"><p class="lbl">// ESCENA 06 · <span>EL PODIO</span></p><h1>Los que<br><span>ganaron</span></h1></div>
+  <p class="abajo">Y el muro con <b>el logo de cada equipo</b> que participó.</p></div>
+<div class="capa" id="t7"><div class="arriba"><p class="lbl">// ESCENA 07 · <span>LO QUE VIENE</span></p><h1>Esto apenas<br><span>empieza</span></h1></div>
+  <p class="abajo">Vienen <b>más eventos, talleres y dinámicas</b>.</p></div>
+<div class="capa" id="t8"><div class="arriba"><p class="lbl">// ESCENA 08 · <span>EL PUENTE</span></p><h1>Por eso<br><span>armamos la comunidad</span></h1></div>
+  <p class="abajo">Queremos <b>construir todo eso contigo</b>.</p></div>
+<div class="capa" id="t9"><div class="arriba"><p class="lbl">// ESCENA 09 · <span>LA COMUNIDAD</span></p><h1>Tu retrato<br><span>va aquí</span></h1></div>
   <p class="abajo">Crea tu cuenta y <b>diseña tu avatar</b> de pixeles.</p></div>
+<div class="capa" id="boot"><div class="term">
+  <p class="ln" style="--d:0">&gt; UNDEFINED.SAS · TERMINAL 01</p>
+  <p class="ln" style="--d:1">&gt; conectando con <b>3D WORLD</b>…</p>
+  <p class="ln" style="--d:2">&gt; cargando faro · islas · comunidad</p>
+  <p class="ln" style="--d:3">&gt; tormenta: <b>activa</b> · haz de luz: <b>encendido</b></p>
+  <p class="ln ok" style="--d:4">&gt; [OK] señal recibida_</p>
+  <p class="big" style="--d:5">ENTRANDO</p></div></div>
 <div class="capa" id="fin"><div class="velo"></div>
   <div class="arriba"><p class="lbl">// INVITACIÓN ABIERTA · <span>NODO NUEVO</span></p><h1>Forma parte<br>de <span>Undefined</span></h1></div>
   <div class="centro"><div class="yo">?</div><span class="tu">TÚ</span><p>Tu avatar, tu retrato en la isla<br>y tus eventos, en un solo lugar.</p></div>

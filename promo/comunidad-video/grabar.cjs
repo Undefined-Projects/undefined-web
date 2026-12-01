@@ -1,9 +1,14 @@
 // Requiere el servidor de desarrollo en :3000 (usa window.__faro, que solo existe en desarrollo) y playwright-core.
+// Uso: node grabar.cjs [toma …]   (sin argumentos graba todas)
 // Graba tomas reales del Undefined 3D World con una cámara guiada (keyframes) y las guarda como .webm.
 const {chromium}=require('playwright-core');
 const OUT=require('path').resolve(__dirname,'tomas');
 const P=Math.PI;
 const TOMAS={
+  balcon:{nivel:'linterna',dur:5,k:[[0,24,30.35,P/2-0.35,-60],[1,24,30.4,P/2+0.1,-150]]},
+  robot:{nivel:'isla',dur:5.5,k:[[0.000,65.775,23.008,0.349,28.0],[0.125,66.124,22.337,0.611,26.2],[0.250,66.636,21.778,0.873,24.5],[0.375,67.274,21.372,1.134,22.8],[0.500,67.996,21.144,1.396,21.0],[0.625,68.753,21.111,1.658,19.2],[0.750,69.492,21.275,1.920,17.5],[0.875,70.163,21.624,2.182,15.8],[1.000,70.722,22.136,2.443,14.0]]},
+  podio:{nivel:'isla',dur:5,k:[[0,72.6,21.2,-2.25,4],[1,70.3,19.7,-P/2,8]]},
+  futuro:{nivel:'isla',dur:5,k:[[0,65.5,27.0,0.55,0],[0.5,68.5,28.2,0.7,-2],[1,70.5,27.4,1.05,-6]]},
   linterna:{nivel:'linterna',dur:5.5,k:[[0,24,25.6,P/2-0.7,4],[0.45,24,26.6,P/2+0.25,2],[0.75,24,29.2,P/2,-20],[1,24,30.4,P/2,-75]]},
   faro:{nivel:'isla',dur:5.5,k:[[0,24,46.5,-P/2,90],[1,24,40.5,-P/2,55]]},
   puente:{nivel:'isla',dur:6.5,k:[[0,25.5,43.6,0.05,10],[0.55,36,43.6,0.08,5],[1,42.5,46.5,0.75,0]]},
@@ -12,7 +17,9 @@ const TOMAS={
 };
 (async()=>{
   const b=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--enable-gpu-rasterization','--ignore-gpu-blocklist']});
+  const solo=process.argv.slice(2);
   for(const [nombre,t] of Object.entries(TOMAS)){
+    if(solo.length&&!solo.includes(nombre))continue;
     const ctx=await b.newContext({viewport:{width:1280,height:800},recordVideo:{dir:OUT+'/crudo',size:{width:1280,height:800}}});
     const p=await ctx.newPage();
     await p.goto('http://localhost:3000/3d');await p.waitForTimeout(2500);
