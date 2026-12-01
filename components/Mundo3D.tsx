@@ -51,6 +51,8 @@ type Texturas = ReturnType<typeof crearTexturas>;
 type Sprite = {
   tipo: 'objeto' | 'retrato' | 'lampara';
   nivel: Nivel; id: string; x: number; y: number; tex: Tex; escala: number; alto: number; solido: number;
+  /** Tamaño de la textura si no es la de 64×64 (p. ej. la escultura del robot, que es alta). */
+  tw?: number; th?: number;
   objeto?: Objeto; usuario?: string; dist?: number;
 };
 type Interactivo = { etiqueta: string; accion: () => void } | null;
@@ -130,7 +132,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
     const tex = crearTexturas();
     const lamparas = Array.from({ length: 8 }, (_, i) => lampara(i / 7)); // 8 niveles de brillo
     const sprites: Sprite[] = [
-      ...OBJETOS.map((o) => ({
+      ...OBJETOS.filter((o) => o.sprite !== 'robot').map((o) => ({
         tipo: 'objeto' as const, nivel: o.nivel, id: o.id, x: o.x, y: o.y, tex: tex.objetos[o.sprite],
         escala: o.sprite === 'escotilla' ? 0.62 : o.sprite === 'pedestal' ? 0.82 : 0.78, alto: o.sprite === 'escotilla' ? 0.19 : o.sprite === 'pedestal' ? 0.09 : 0.11,
         solido: o.sprite === 'letrero' || o.sprite === 'escotilla' ? 0 : o.sprite === 'pedestal' ? 0.28 : 0.2, objeto: o,
@@ -141,6 +143,20 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       { tipo: 'lampara', nivel: 'linterna', id: 'lampara', x: CX, y: CY, tex: lamparas[4], escala: 1.35, alto: -0.17, solido: 0 },
     ];
     recursos.current = { tex, sprites, lamparas };
+    // Escultura del robot (public/mundo3d/robot.png, hecha con pixel art de la imagen del evento): textura alta que se carga aparte.
+    const robot = OBJETOS.find((o) => o.sprite === 'robot');
+    if (robot) {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d')!; g.drawImage(img, 0, 0);
+        const datos = new Uint32Array(g.getImageData(0, 0, img.width, img.height).data.buffer.slice(0));
+        const alto = 2.6; // unidades de mundo: más alto que una persona, más bajo que el pilar
+        sprites.push({ tipo: 'objeto', nivel: robot.nivel, id: robot.id, x: robot.x, y: robot.y, tex: datos, tw: img.width, th: img.height,
+          escala: alto, alto: 0.5 - alto / 2, solido: 0.45, objeto: robot });
+      };
+      img.src = '/mundo3d/robot.png';
+    }
   }, [comunidad]);
 
   useEffect(() => {
@@ -445,6 +461,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           wx -= Math.floor(wx);
           let tx = (wx * T) | 0;
           if ((ld === 0 && rx > 0) || (ld === 1 && ry < 0)) tx = T - tx - 1;
+          if (ch === 'H') tx = T - tx - 1; // el pilar lleva texto: que se lea derecho en las cuatro caras
           const interiorMuro = ch === 'I' || ch === 'E' || adentroFaro;
           const alta = ch === 'F' || ch === 'V' || ch === 'P'; // la torre del faro (lleva la linterna encendida arriba)
           const pilar = ch === 'H';
@@ -484,6 +501,8 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lista = R.sprites.filter((sp) => sp.nivel === s.nivel && (sp.objeto || sp.usuario));
       lista.sort((a, b) => b.dist! - a.dist!);
+      // Solo una ficha abierta a la vez: la del objeto con información más cercano.
+      const fichaDe = [...lista].reverse().find((sp) => sp.objeto?.info)?.id;
       for (const sp of lista) {
         const ox = sp.x - s.x, oy = sp.y - s.y;
         const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
@@ -500,7 +519,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
         }
         const tam = (H / tY) * sp.escala;
         const arriba = hz + (sp.alto * H) / tY - tam / 2 - 6;
-        if (info && tY < 6.5) {
+        if (info && tY < 6.5 && sp.id === fichaDe) {
           // Ficha de la edición: título y renglones, centrada sobre el pedestal.
           const alfa = Math.max(0, Math.min(1, (6.5 - tY) / 1.5));
           ctx.font = `8px ${fPixel}`;
@@ -510,7 +529,8 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           for (const r of info.renglones) w = Math.max(w, ctx.measureText(r).width);
           w = Math.min(W - 8, Math.ceil(w) + 14);
           const h = 16 + info.renglones.length * 8 + 12;
-          const x0 = Math.round(Math.max(4, Math.min(W - w - 4, cx - w / 2))), y0 = Math.round(Math.max(18, arriba - h)); // debajo de los avisos
+          // Arriba del objeto si cabe (debajo de los avisos); si no, abajo de la pantalla para no taparlo.
+          const x0 = Math.round(Math.max(4, Math.min(W - w - 4, cx - w / 2))), y0 = Math.round(arriba - h >= 18 ? arriba - h : H - h - 16); // 16: libre de la barra inferior
           ctx.globalAlpha = alfa * 0.94; ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
           ctx.fillStyle = '#fa39ba'; ctx.fillRect(x0, y0, w, 12); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
           ctx.globalAlpha = alfa;
@@ -622,14 +642,15 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
         const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
         if (tY <= 0.15) continue;
         const cxp = ((W / 2) * (1 + tX / tY)) | 0;
-        const tam = ((H / tY) * sp.escala) | 0;
-        const ya = hz + (((sp.alto * H) / tY) | 0) - (tam >> 1), xa = cxp - (tam >> 1);
+        const tw = sp.tw ?? T, th = sp.th ?? T;
+        const tam = ((H / tY) * sp.escala) | 0, ancho = ((tam * tw) / th) | 0;
+        const ya = hz + (((sp.alto * H) / tY) | 0) - (tam >> 1), xa = cxp - (ancho >> 1);
         const dentroSp = s.nivel === 'linterna' || tipo(sp.x, sp.y) === 1;
-        for (let x = Math.max(0, xa); x < Math.min(W, xa + tam); x++) {
+        for (let x = Math.max(0, xa); x < Math.min(W, xa + ancho); x++) {
           if (tY >= zbuf[x]) continue;
-          const tx = (((x - xa) * T) / tam) | 0;
+          const tx = (((x - xa) * tw) / ancho) | 0;
           for (let y = Math.max(0, ya); y < Math.min(H, ya + tam); y++) {
-            const c = textura[((((y - ya) * T) / tam) | 0) * T + tx];
+            const c = textura[((((y - ya) * th) / tam) | 0) * tw + tx];
             if (c >>> 24 === 0) continue;
             const k = y * W + x;
             buf[k] = sp.tipo === 'lampara' ? c : niebla(c, tY, dentroSp); cielo[k] = 0; afuera[k] = 0; prof[k] = tY;

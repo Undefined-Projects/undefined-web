@@ -158,7 +158,7 @@ export type Nivel = 'linterna' | 'isla';
 export type Objeto = {
   id: string; nivel: Nivel; x: number; y: number; etiqueta: string;
   href?: string; externo?: boolean; accion?: 'bajar' | 'subir';
-  sprite: 'bitacora' | 'radio' | 'carta' | 'registro' | 'placa' | 'letrero' | 'tablero' | 'escotilla' | 'libro' | 'foto' | 'banderines' | 'pedestal';
+  sprite: 'bitacora' | 'radio' | 'carta' | 'registro' | 'placa' | 'letrero' | 'tablero' | 'escotilla' | 'libro' | 'foto' | 'banderines' | 'pedestal' | 'robot';
   /** Ficha que aparece sobre el objeto al acercarse (título + renglones). */
   info?: { titulo: string; renglones: string[] };
 };
@@ -178,7 +178,13 @@ export const OBJETOS: Objeto[] = [
   { id: 'bajar', nivel: 'linterna', ...xy(polar(2.5, 140)), etiqueta: 'la escotilla · Bajar al islote', accion: 'bajar', sprite: 'escotilla' },
   // Islote
   { id: 'nosotros', nivel: 'isla', x: CX - 1.9, y: CY + 5.4, etiqueta: 'la placa del faro · Quiénes somos', href: '/nosotros', sprite: 'placa' },
-  // Isla del HackMeThon: pedestal frente a cada pilar (abre el resumen de la edición).
+  // Isla del HackMeThon: al centro de la plaza, mirando al puente, la escultura del robot de la 2.0.
+  {
+    id: 'robot', nivel: 'isla', x: HM.x - 1, y: HM.y, sprite: 'robot',
+    etiqueta: 'la escultura · La Máquina', href: '/eventos/hackmethon-2#juego',
+    info: { titulo: 'La Máquina', renglones: ['Robot InMoov impreso en 3D', 'para el HackMeThon 2.0.', 'Completo y presente en la sala:', 'la máquina que había que operar.'] },
+  },
+  // Pedestal frente a cada pilar (abre el resumen de la edición).
   {
     id: 'hm2', nivel: 'isla', x: PILARES.hm2.x - 0.85, y: PILARES.hm2.y + 0.5, sprite: 'pedestal',
     etiqueta: 'el pilar de la 2.ª edición · HackMeThon 2.0', href: '/eventos/hackmethon-2',
