@@ -39,7 +39,7 @@ export const SECTIONS: Section[] = [
   { index: 4, path: '/eventos', num: '05', title: 'Nuestros eventos', lines: ['Nuestros', 'eventos'], glyph: 'eventos',
     bg: [g('80%', '15%', pink, 0.175), g('15%', '90%', blue, 0.122), g('45%', '50%', violet, 0.158), base].join(', ') },
   // Noticias desactivada por ahora: la sección lleva a Instagram (/noticias redirige allá, ver next.config.ts).
-  { index: 5, path: '/noticias', num: '06', title: 'Instagram', lines: ['Instagram'], glyph: 'instagram', externo: INSTAGRAM,
+  { index: 5, path: '/noticias', num: '06', title: 'Instagram', lines: ['Síguenos en', 'Instagram'], glyph: 'instagram', externo: INSTAGRAM,
     bg: [g('85%', '10%', pink, 0.14), g('5%', '95%', blue, 0.122), g('45%', '50%', violet, 0.158), base].join(', ') },
   { index: 6, path: '/equipo', num: '07', title: 'Equipo', lines: ['Equipo'], glyph: 'equipo',
     bg: [g('15%', '15%', pink, 0.133), g('90%', '90%', blue, 0.133), g('45%', '50%', violet, 0.158), base].join(', ') },
