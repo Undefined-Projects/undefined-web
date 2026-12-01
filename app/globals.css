@@ -1227,7 +1227,19 @@ html.embebido .indice-evento { top: 0; }
 .hero-acciones { display: flex; flex-wrap: wrap; gap: 10px; }
 .mini-avatares { display: flex; flex-wrap: wrap; gap: 6px; }
 .mini-avatares svg { border: 1px solid var(--rule); background: rgba(0, 0, 0, 0.35); }
-/* Comunidad: palabra larga en una sola línea; título algo más chico para dejar aire al pictograma */
-.tile[style*="grid-area:mis"] .tile-title { font-size: clamp(14px, 1.5vw, 24px); }
-.tile[style*="grid-area:mis"] .tile-glyph { width: clamp(40px, 4.2vw, 62px); }
-@media (max-width: 1023px) { .tile[style*="grid-area:mis"] .tile-title { font-size: 20px; } .tile[style*="grid-area:mis"] .tile-glyph { width: 50px; } }
+
+/* Fichas del inicio: pictograma arriba al centro y el nombre de la sección debajo (todas las fichas). */
+.tile-head, .tile--enlace .tile-head {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; text-align: center; padding: 44px 18px 24px;
+}
+.tile-plus { position: absolute; top: 18px; left: 20px; }
+.tile-glyph { order: 1; align-self: center; width: clamp(56px, 5vw, 78px); }
+.tile-title { order: 2; align-self: center; max-width: 100%; overflow-wrap: normal; }
+.tile-sub { margin-top: 6px; }
+@media (max-width: 1023px) {
+  .tile-head, .tile--enlace .tile-head { min-height: 0; padding: 18px 16px 16px; gap: 10px; }
+  .tile-plus { top: 14px; left: 16px; }
+  .tile-glyph { width: 44px; }
+  .tile-title { font-size: 18px; }
+}
