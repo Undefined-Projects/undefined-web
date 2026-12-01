@@ -11,6 +11,11 @@ const nextConfig: NextConfig = {
     return [
       { source: '/noticias', destination: 'https://www.instagram.com/undefinedcuu/', permanent: false },
       { source: '/noticias/:slug*', destination: 'https://www.instagram.com/undefinedcuu/', permanent: false },
+      // Rutas del sitio viejo del HackMeThon (GitHub Pages): el panel /hackmethon/admin.html se conserva en public/hackmethon.
+      { source: '/hackmethon/index.html', destination: '/hackmethon', permanent: true },
+      { source: '/hackmethon/registro.html', destination: '/hackmethon', permanent: true },
+      { source: '/hackmethon/privacidad.html', destination: '/privacidad', permanent: true },
+      { source: '/index.html', destination: '/', permanent: true },
       // Misión y visión desactivada por ahora: su lugar es la Comunidad.
       { source: '/mision', destination: '/comunidad', permanent: false },
       // Nuestro trabajo desactivado por ahora: lleva al Undefined 3D World.

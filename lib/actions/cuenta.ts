@@ -1,4 +1,5 @@
 'use server';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
@@ -31,6 +32,13 @@ export async function entrar(_: FormState, fd: FormData): Promise<FormState> {
   redirect(safeNext(fd.get('next')));
 }
 
+/** Origen público del sitio (https://undefinedclub.org en producción), para los enlaces de los correos. */
+async function origen() {
+  const h = await headers();
+  const host = h.get('x-forwarded-host') ?? h.get('host') ?? 'localhost:3000';
+  return `${h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}`;
+}
+
 export async function registrar(_: FormState, fd: FormData): Promise<FormState> {
   const nombre = clean(fd.get('nombre'), 80);
   const usuario = clean(fd.get('usuario'), 24).toLowerCase().replace(/^@/, '');
@@ -48,7 +56,11 @@ export async function registrar(_: FormState, fd: FormData): Promise<FormState> 
   const { data, error } = await supabase.auth.signUp({
     email: correo,
     password,
-    options: { data: { nombre, usuario } },
+    options: {
+      data: { nombre, usuario },
+      // Si el proyecto pide confirmar el correo, el enlace regresa aquí (app/auth/confirmar) y deja la sesión iniciada.
+      emailRedirectTo: `${await origen()}/auth/confirmar?next=${encodeURIComponent(safeNext(fd.get('next')))}`,
+    },
   });
   if (error) return { error: msg(error) };
   // Si el proyecto pide confirmar el correo, no hay sesión todavía.
