@@ -1243,3 +1243,7 @@ html.embebido .indice-evento { top: 0; }
   .tile-glyph { width: 44px; }
   .tile-title { font-size: 18px; }
 }
+/* Capa de letreros del 3D World: misma caja y encuadre que el mundo, pero a resolución de pantalla (texto nítido) */
+.u3d-letreros { position: absolute; inset: 0; display: block; width: 100%; height: 100%; pointer-events: none; }
+.u3d:fullscreen .u3d-letreros { object-fit: cover; }
+@media (max-width: 639px) { .u3d-letreros { object-fit: cover; } }

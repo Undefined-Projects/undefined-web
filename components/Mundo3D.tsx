@@ -82,6 +82,8 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
   const stage = useStage();
   const wrap = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  /** Capa de texto (letreros y fichas) a la resolución real de la pantalla: el mundo es de 320×200 y ahí el texto chico se ve borroso. */
+  const capa = useRef<HTMLCanvasElement>(null);
   const [modo, setModo] = useState<Modo>('inicio');
   const [zona, setZona] = useState('Linterna del faro');
   const [aviso, setAviso] = useState<Interactivo>(null);
@@ -176,6 +178,24 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
   useEffect(() => {
     const cv = canvas.current!;
     const ctx = cv.getContext('2d')!;
+    const lienzoTexto = capa.current!;
+    const tctx = lienzoTexto.getContext('2d')!;
+    let k = 1; // pixeles reales por pixel del mundo
+    // Parte del mundo que de verdad se ve (en celular y pantalla completa se recorta para llenar) y lo que tapa la barra de abajo.
+    const vis = { x0: 0, x1: W, y0: 0, y1: H, abajo: 14 };
+    const ajustarCapa = () => {
+      const r = cv.getBoundingClientRect();
+      const esc = Math.max(r.width / W, r.height / H) || 1;
+      vis.x0 = W / 2 - r.width / esc / 2; vis.x1 = W / 2 + r.width / esc / 2;
+      vis.y0 = H / 2 - r.height / esc / 2; vis.y1 = H / 2 + r.height / esc / 2;
+      // La barra de abajo y, encima de ella, el botón de acción ([E] Usar…): la ficha queda arriba de los dos.
+      vis.abajo = ((((wrap.current?.querySelector('.u3d-hud') as HTMLElement | null)?.offsetHeight ?? 40) + 48) / esc);
+      const nk = Math.max(1, Math.min(8, Math.round(Math.max(r.width / W, r.height / H) * (window.devicePixelRatio || 1))));
+      if (nk !== k || lienzoTexto.width !== W * nk) { k = nk; lienzoTexto.width = W * nk; lienzoTexto.height = H * nk; }
+    };
+    ajustarCapa();
+    const vigia = new ResizeObserver(ajustarCapa);
+    vigia.observe(cv);
     const img = ctx.createImageData(W, H);
     const buf = new Uint32Array(img.data.buffer);
     const zbuf = new Float64Array(W);
@@ -497,6 +517,10 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
      */
     const dibujarLetreros = (dirX: number, dirY: number, planeX: number, planeY: number, hz: number) => {
       const R = recursos.current!;
+      // Se dibuja en la capa de texto, con las mismas coordenadas del mundo (320×200) escaladas por k.
+      const ctx = tctx;
+      ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lienzoTexto.width, lienzoTexto.height);
+      ctx.setTransform(k, 0, 0, k, 0, 0);
       const inv = 1 / (planeX * dirY - dirX * planeY);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lista = R.sprites.filter((sp) => sp.nivel === s.nivel && (sp.objeto || sp.usuario));
@@ -527,10 +551,11 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
           let w = ctx.measureText(titulo).width;
           ctx.font = `6px ${fMono}`;
           for (const r of info.renglones) w = Math.max(w, ctx.measureText(r).width);
-          w = Math.min(W - 8, Math.ceil(w) + 14);
+          w = Math.min(vis.x1 - vis.x0 - 8, Math.ceil(w) + 14);
           const h = 16 + info.renglones.length * 8 + 12;
           // Arriba del objeto si cabe (debajo de los avisos); si no, abajo de la pantalla para no taparlo.
-          const x0 = Math.round(Math.max(4, Math.min(W - w - 4, cx - w / 2))), y0 = Math.round(arriba - h >= 18 ? arriba - h : H - h - 16); // 16: libre de la barra inferior
+          const x0 = Math.round(Math.max(vis.x0 + 4, Math.min(vis.x1 - w - 4, cx - w / 2)));
+          const y0 = Math.round(arriba - h >= vis.y0 + 18 ? arriba - h : vis.y1 - vis.abajo - h - 4);
           ctx.globalAlpha = alfa * 0.94; ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
           ctx.fillStyle = '#fa39ba'; ctx.fillRect(x0, y0, w, 12); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
           ctx.globalAlpha = alfa;
@@ -740,7 +765,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
     raf = requestAnimationFrame(ciclo);
     // Solo en desarrollo: acceso al estado para pruebas (window.__faro).
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __faro: typeof s }).__faro = s;
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); vigia.disconnect(); };
   }, [avisar, ir, cambiarNivel]);
 
   // ── Teclado y mouse ──────────────────────────────────────────────
@@ -856,6 +881,7 @@ export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
       <canvas ref={canvas} width={W} height={H} className="u3d-lienzo" role="img"
         aria-label="Undefined 3D World: la linterna de un faro en medio del océano durante una tormenta, en primera persona. Abajo hay una lista con los mismos destinos."
         onClick={() => modo === 'jugando' && !tactil && canvas.current?.requestPointerLock?.()} />
+      <canvas ref={capa} width={W} height={H} className="u3d-letreros" aria-hidden="true" />
 
       {aviso && modo === 'jugando' && (
         <button type="button" className="u3d-aviso" onClick={aviso.accion}>[{tactil ? 'TOCA' : 'E'}] {aviso.etiqueta}</button>
