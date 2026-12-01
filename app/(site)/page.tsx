@@ -20,7 +20,7 @@ export default async function Home() {
   // Acceso directo al resumen del HackMeThon 2.0 (tercera pantalla del carrusel).
   const hm2c = leerContenido(hm2?.contenido);
   const resumen = hm2 && hm2.estado === 'finalizada' ? {
-    slug: hm2.slug, nombre: hm2.nombre, subtitulo: hm2c?.subtitulo ?? null, imagen: hm2.imagen,
+    slug: hm2.slug, nombre: hm2.nombre, subtitulo: hm2c?.subtitulo ?? null, imagen: hm2c?.carrusel ?? hm2.imagen, ilustracion: !!hm2c?.carrusel,
     fecha: `${dia(diaLocal(hm2.inicia_en))} ${mes(diaLocal(hm2.inicia_en))}`,
     cifras: (hm2c?.resumen?.destacados ?? []).slice(0, 3),
   } : null;

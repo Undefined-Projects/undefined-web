@@ -17,6 +17,8 @@ export type Encuesta = {
 };
 export type ContenidoEvento = {
   subtitulo?: string;
+  /** Ilustración de fondo para la pantalla del carrusel del inicio (PNG/WebP transparente). Si falta, se usa el póster. */
+  carrusel?: string;
   monitor?: string;
   paciente_linea?: string;
   lema?: string;

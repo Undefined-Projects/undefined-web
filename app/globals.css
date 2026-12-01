@@ -1216,3 +1216,6 @@ html.embebido .indice-evento { top: 0; }
 .hero-resumen-cifras div { display: flex; flex-direction: column; gap: 2px; }
 .hero-resumen-cifras dt { font: 700 clamp(24px, 2.6vw, 34px)/1 var(--f-mono); color: var(--phos-hi); }
 .hero-resumen-cifras dd { margin: 0; font: var(--f-label); text-transform: uppercase; color: var(--phos-soft); }
+/* Ilustración de pixel art transparente (manos del HackMeThon 2.0): a la derecha, nítida, sin máscara */
+.hero-resumen-fondo--ilustracion { inset: 0 0 0 auto; width: min(62%, 560px); height: 100%; object-fit: contain; object-position: right bottom; opacity: 0.62; filter: none; mask-image: linear-gradient(90deg, transparent 0%, #000 30%); image-rendering: pixelated; }
+@media (max-width: 767px) { .hero-resumen-fondo--ilustracion { width: 100%; opacity: 0.3; mask-image: none; } }

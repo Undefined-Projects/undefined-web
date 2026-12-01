@@ -15,7 +15,7 @@ export type HeroEvent = {
 };
 
 /** Un evento ya pasado con su resumen (fotos, podio, crónica). */
-export type HeroResumen = { slug: string; nombre: string; subtitulo?: string | null; imagen?: string | null; fecha: string; cifras: [string, string][] };
+export type HeroResumen = { slug: string; nombre: string; subtitulo?: string | null; imagen?: string | null; ilustracion?: boolean; fecha: string; cifras: [string, string][] };
 
 type Props = { tagline: string; manifiesto: string; apoyo: string; eventos: HeroEvent[]; resumen?: HeroResumen | null; intervalo?: number };
 
@@ -76,7 +76,7 @@ export function HeroCarousel({ tagline, manifiesto, apoyo, eventos, resumen, int
       className: 'hero-slide--resumen',
       node: (
         <>
-          {resumen.imagen && <img className="hero-resumen-fondo" src={resumen.imagen} alt="" aria-hidden="true" />}
+          {resumen.imagen && <img className={`hero-resumen-fondo${resumen.ilustracion ? ' hero-resumen-fondo--ilustracion' : ''}`} src={resumen.imagen} alt="" aria-hidden="true" />}
           <div className="hero-top"><span className="chip">Así se vivió · {resumen.fecha}</span></div>
           <div className="hero-resumen">
             <h3>{resumen.nombre}</h3>
