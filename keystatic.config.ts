@@ -83,6 +83,7 @@ export default config({
         nombre: fields.slug({ name: { label: 'Nombre' } }),
         rol: fields.text({ label: 'Rol en el club' }),
         foto: img('equipo', 'Foto'),
+        linkedin: fields.url({ label: 'LinkedIn', description: 'Enlace al perfil (opcional): aparece un botón en la sección de Equipo.' }),
         orden: fields.integer({ label: 'Orden', defaultValue: 0 }),
       },
     }),

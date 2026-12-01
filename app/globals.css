@@ -1329,3 +1329,5 @@ html.embebido .indice-evento { top: 0; }
   .equipos-grid > .equipo-ficha:not(.equipo-ficha--premio) strong { font-size: 10px; line-height: 1.25; }
   .equipos-grid > .equipo-ficha:not(.equipo-ficha--premio) .mono { font-size: 9px; }
 }
+.person-red { margin-top: 8px; align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--blue-hi); color: var(--blue-hi); font: 600 12px var(--f-mono); letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; transition: background 120ms linear, color 120ms linear; }
+.person-red:hover, .person-red:focus-visible { background: var(--blue-hi); color: var(--screen); }
