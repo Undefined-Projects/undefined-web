@@ -1266,3 +1266,54 @@ html.embebido .indice-evento { top: 0; }
 .tags-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .perfil-sobre { display: flex; flex-direction: column; gap: 10px; }
 .perfil-bio { margin: 0 0 6px; font-size: 16px; line-height: 1.6; color: var(--phos-soft); white-space: pre-line; }
+
+/* ═══ Móvil: dos columnas donde el contenido es corto (en lugar de una columna larga) ═══ */
+@media (max-width: 1023px) {
+  /* Inicio: fichas en dos columnas; la que se abre ocupa el ancho completo. */
+  .bento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-template-areas: none; grid-auto-rows: auto; grid-auto-flow: row dense; gap: 10px; align-items: stretch; }
+  .bento > * { grid-area: auto !important; }
+  .bento > .bento-hero, .bento > .tile[data-open] { grid-column: 1 / -1 !important; }
+  .tile-head, .tile--enlace .tile-head { height: auto; min-height: 118px; }
+  /* Eventos: las series en dos columnas. */
+  .series { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .series > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  /* Resumen: los tres puestos y la sala. */
+  .roles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .sala { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 639px) {
+  .tile-title, .tile--enlace .tile-title { font-size: 15px; letter-spacing: 0; }
+  .tile-sub { font-size: 11px; }
+  .tile-glyph { width: 40px; }
+  .tile-head, .tile--enlace .tile-head { min-height: 108px; padding: 30px 10px 14px; gap: 8px; }
+  .tile-plus { top: 10px; left: 10px; width: 18px; height: 18px; }
+  /* Cifras (resumen, encuesta, asistentes): de dos en dos. */
+  .resumen-cifras { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .resumen-cifras > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .resumen-cifras .stat strong { font-size: 24px; }
+  .resumen-cifras .stat span { font-size: 12px; }
+  /* Podio: los tres lugares lado a lado, como un podio de verdad. */
+  .podio { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .podio-lugar--1 { order: 0; }
+  .podio-lugar { padding: 10px 4px 0; gap: 4px; }
+  .podio-base { margin: 6px -4px 0; }
+  .podio-medalla { font-size: 24px; }
+  .podio-lugar strong { font-size: 11px; word-break: break-word; }
+  .podio-lugar .mono, .podio-premio { font-size: 10px; }
+  .podio-premio { padding: 3px 4px; }
+  /* Aliados: logos de dos en dos. */
+  .logos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logo-cell--img { min-height: 96px; padding: 12px; }
+  /* Perfil público: avatar y descripción lado a lado. */
+  .grid-perfil { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; }
+  .grid-perfil > :last-child { grid-column: 1 / -1; }
+  .perfil-avatar svg { width: 100%; height: auto; }
+  .rol, .serie { padding: 12px; }
+  .rol h3 { font-size: 15px; letter-spacing: 0; overflow-wrap: anywhere; }
+  .rol p { font-size: 13px; }
+  .serie strong { font-size: clamp(10px, 3.2vw, 13px); letter-spacing: -0.02em; white-space: nowrap; }
+  .serie span { font-size: 13px; }
+  .sala dd { font-size: 13px; }
+  .sala div { padding: 10px; }
+}
