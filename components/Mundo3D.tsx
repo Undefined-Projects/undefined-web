@@ -18,7 +18,7 @@ import { PixelAvatar } from './PixelAvatar';
 import { createClient } from '@/lib/supabase/client';
 import { PALETA } from '@/lib/avatar';
 import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, rnd, type Tex } from '@/lib/mundo3d/texturas';
-import { crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
+import { CARTEL_MARCO, crearIslaHM, type Dibujo, type EquipoHM } from '@/lib/mundo3d/isla-hm';
 import {
   ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
   ANCHO_PUERTA, MURO, PILARES, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
@@ -183,7 +183,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       const css = getComputedStyle(document.documentElement);
       const fPixel = css.getPropertyValue('--font-pixel').trim() || 'monospace', fMono = css.getPropertyValue('--font-mono').trim() || 'monospace';
       await Promise.all([document.fonts?.load(`8px ${fPixel}`), document.fonts?.load(`8px ${fMono}`)].map((p) => p?.catch(() => null)));
-      const cartel = await new Promise<HTMLImageElement | null>((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = '/mundo3d/cartel.png'; });
+      const cartel = await new Promise<HTMLImageElement | null>((ok) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = '/mundo3d/cartel-hd.webp'; });
       if (!vivo) return;
       const { dibujos, muro: celdas } = crearIslaHM(equiposHM, fPixel, fMono, cartel);
       for (const o of OBJETOS) if (o.sprite === 'hm' && o.dibujo && dibujos[o.dibujo]) agregar(o, dibujos[o.dibujo], o.alto ?? 1);
@@ -239,6 +239,8 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
     };
     ajustarCapa();
     const vigia = new ResizeObserver(ajustarCapa);
+    const posterHD = new Image(); posterHD.src = '/mundo3d/cartel-hd.webp';
+    let adentroFaroAhora = false;
     vigia.observe(cv);
     const img = ctx.createImageData(W, H);
     const buf = new Uint32Array(img.data.buffer);
@@ -687,6 +689,31 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lienzoTexto.width, lienzoTexto.height);
       ctx.setTransform(k, 0, 0, k, 0, 0);
       const inv = 1 / (planeX * dirY - dirX * planeY);
+      // El póster del HackMeThon, nítido: se repinta en la capa de texto sobre su lugar en el caballete,
+      // solo en las columnas donde nada lo tapa, y se desvanece con la distancia (como la bruma).
+      const cartelSp = s.nivel === 'isla' ? R.sprites.find((sp) => sp.objeto?.dibujo === 'cartel') : undefined;
+      if (cartelSp && posterHD.complete && posterHD.naturalWidth) {
+        const ox = cartelSp.x - s.x, oy = cartelSp.y - s.y;
+        const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
+        if (tY > 0.3 && tY < 14) {
+          const tam = (H / tY) * cartelSp.escala, ancho = (tam * (cartelSp.tw ?? T)) / (cartelSp.th ?? T);
+          const xa = (W / 2) * (1 + tX / tY) - ancho / 2, ya = hz + (cartelSp.alto * H) / tY - tam / 2;
+          const px0 = xa + ancho * CARTEL_MARCO.x0, px1 = xa + ancho * CARTEL_MARCO.x1, py0 = ya + tam * CARTEL_MARCO.y0, py1 = ya + tam * CARTEL_MARCO.y1;
+          ctx.save(); ctx.beginPath();
+          let tramo = -1;
+          for (let x = Math.max(0, Math.floor(px0)); x <= Math.min(W, Math.ceil(px1)); x++) {
+            const ve = x < W && zbuf[x] >= tY && prof[Math.max(0, Math.min(H - 1, Math.round((py0 + py1) / 2))) * W + x] >= tY - 0.05;
+            if (ve && tramo < 0) tramo = x;
+            if (!ve && tramo >= 0) { ctx.rect(tramo, py0, x - tramo, py1 - py0); tramo = -1; }
+          }
+          if (tramo >= 0) ctx.rect(tramo, py0, Math.min(W, Math.ceil(px1)) - tramo, py1 - py0);
+          ctx.clip();
+          ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+          ctx.globalAlpha = Math.max(0, Math.min(1, (14 - tY) / 6)) * (adentroFaroAhora ? 0 : 1);
+          ctx.drawImage(posterHD, px0, py0, px1 - px0, py1 - py0);
+          ctx.restore(); ctx.globalAlpha = 1;
+        }
+      }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       const lista = R.sprites.filter((sp) => sp.nivel === s.nivel && (sp.objeto || sp.usuario));
       lista.sort((a, b) => b.dist! - a.dist!);
@@ -797,6 +824,7 @@ export function Mundo3D({ comunidad, equiposHM = [] }: { comunidad: Habitante[];
       prof.fill(Infinity);
       if (s.nivel === 'linterna') dibujarLinterna(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
       else adentro = dibujarIsla(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
+      adentroFaroAhora = adentro;
 
       // ── Haz del faro. En la linterna (estás junto a la lámpara): franja que gira en el cielo. En el islote: ver dibujarHaz.
       if (s.nivel === 'linterna') for (let x = 0; x < W; x++) {

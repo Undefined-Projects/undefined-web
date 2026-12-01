@@ -9,6 +9,8 @@
 import { LOGO_PALETA } from '@/components/LogoEquipo';
 
 export type Dibujo = { tex: Uint32Array; tw: number; th: number };
+/** Dónde va el póster dentro de la textura del caballete (fracciones de ancho y alto). */
+export const CARTEL_MARCO = { x0: 8 / 256, x1: 248 / 256, y0: 8 / 248, y1: 168 / 248 };
 export type EquipoHM = { nombre: string; logo: string | null };
 
 const C = {
@@ -152,10 +154,12 @@ export function crearIslaHM(equipos: EquipoHM[], fPixel: string, fMono: string, 
   }));
 
   // ── El cartel del evento en un caballete.
-  d.cartel = lienzo(64, 62, (g) => {
-    r(g, 10, 44, 3, 18, C.madera); r(g, 51, 44, 3, 18, C.madera); r(g, 30, 44, 3, 14, C.maderaOsc);
-    r(g, 0, 0, 64, 44, C.maderaOsc);
-    if (cartel) g.drawImage(cartel, 2, 2, 60, 40); else r(g, 2, 2, 60, 40, C.screen3);
+  // (a 4×: 256×248; el póster ocupa CARTEL_MARCO dentro de la textura y, de cerca, se repinta nítido en la capa de texto)
+  d.cartel = lienzo(256, 248, (g) => {
+    r(g, 40, 176, 12, 72, C.madera); r(g, 204, 176, 12, 72, C.madera); r(g, 120, 176, 12, 56, C.maderaOsc);
+    r(g, 0, 0, 256, 176, C.maderaOsc); marco(g, 0, 0, 256, 176, C.maderaClara);
+    g.imageSmoothingEnabled = true;
+    if (cartel) g.drawImage(cartel, 8, 8, 240, 160); else r(g, 8, 8, 240, 160, C.screen3);
   });
 
   // ── La encuesta: un buzón con la calificación.
