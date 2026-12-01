@@ -1,0 +1,74 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { PageShell, SubHead } from '@/components/Layout';
+import { ActionForm } from '@/components/ActionForm';
+import { Historial } from '@/components/Historial';
+import { DatosForm } from '@/components/DatosForm';
+import { AvatarEditor } from '@/components/AvatarEditor';
+import { createClient } from '@/lib/supabase/server';
+import { actualizarPerfil, salir } from '@/lib/actions/cuenta';
+import { requireSesion } from '@/lib/auth';
+import { getEventos, getHistorial, ESTADOS, TIPOS } from '@/lib/eventos';
+import { HEAD_CUENTA } from '@/lib/heads';
+
+export const metadata: Metadata = { title: 'Tu cuenta' };
+
+export default async function Page() {
+  const { user, perfil } = await requireSesion('/cuenta');
+  const supabase = await createClient();
+  const [historial, eventos, { data: datos }] = await Promise.all([
+    getHistorial(perfil.id), getEventos(), supabase.from('datos_personales').select('*').eq('perfil_id', perfil.id).maybeSingle(),
+  ]);
+  const abiertas = eventos.filter((e) => e.estado === 'inscripciones' || e.estado === 'en_curso');
+  return (
+    <PageShell head={{ ...HEAD_CUENTA, title: `Hola, ${perfil.nombre.split(' ')[0]}` }} bajada={<>@{perfil.usuario} · {user.email}</>}>
+      {abiertas.map((e) => (
+        <div key={e.id} className="card card--accent banner">
+          <div><span className="eyebrow">{TIPOS[e.tipo]} · {ESTADOS[e.estado]}</span><strong>{e.nombre}</strong></div>
+          <Link className="btn btn--dark" href={datos ? `/eventos/${e.slug}` : '#datos'}>{historial.some((h) => h.evento?.slug === e.slug) ? 'Ver mi inscripción →' : datos ? 'Inscribirme →' : 'Completa tus datos ↓'}</Link>
+        </div>
+      ))}
+
+      <div className="grid-cuenta">
+        <div className="stack">
+        <DatosForm datos={datos} nombre={perfil.nombre} correo={user.email ?? ''} />
+        <ActionForm action={actualizarPerfil} submit="Guardar perfil">
+          <div className="form-head">
+            <h2 className="form-title">Perfil público</h2>
+            <span className="chip-privado chip-publico">Lo ve cualquiera</span>
+          </div>
+          <div className="form-row">
+            <label className="field"><span>Nombre</span><input name="nombre" required maxLength={80} defaultValue={perfil.nombre} /></label>
+            <label className="field"><span>Usuario</span><input name="usuario" required pattern="@?[a-zA-Z0-9_\-]{3,24}" defaultValue={perfil.usuario} /></label>
+          </div>
+          <div className="form-row">
+            <label className="field"><span>GitHub</span><input name="github" maxLength={60} defaultValue={perfil.github ?? ''} placeholder="tu-usuario" /></label>
+            <label className="field"><span>Ciudad</span><input name="ciudad" maxLength={60} defaultValue={perfil.ciudad ?? ''} placeholder="Chihuahua" /></label>
+          </div>
+          <label className="field"><span>Bio</span><textarea name="bio" maxLength={280} defaultValue={perfil.bio ?? ''} placeholder="Qué te gusta construir (máx. 280 caracteres)" /></label>
+          <label className="check">
+            <input type="checkbox" name="en_mundo" defaultChecked={perfil.en_mundo} />
+            <span>Aparecer en el <Link href="/comunidad">mundo de la comunidad</Link> (solo se muestra tu @usuario).</span>
+          </label>
+        </ActionForm>
+        </div>
+
+        <div className="stack">
+          <AvatarEditor inicial={perfil.avatar} usuario={perfil.usuario} />
+          <article className="card card--glass value">
+            <span className="eyebrow">Tu historial</span>
+            <Historial items={historial} constancias vacio="Todavía no participas en ningún evento." />
+            <div className="row-actions">
+              <Link className="text-link text-link--light" href={`/hackers/${perfil.usuario}`}>Ver mi perfil público →</Link>
+              <Link className="text-link text-link--light" href="/comunidad">Ver la comunidad →</Link>
+            </div>
+          </article>
+          <div className="card card--glass value row-actions">
+            {perfil.es_admin && <Link className="btn btn--accent" href="/admin">Panel de organizadores</Link>}
+            <form action={salir}><button className="btn btn--ghost" type="submit">Cerrar sesión</button></form>
+          </div>
+        </div>
+      </div>
+    </PageShell>
+  );
+}

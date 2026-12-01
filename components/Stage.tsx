@@ -6,10 +6,13 @@
  * - Celular (<768px): la pantalla gira como un cubo hacia la sección.
  * - Con "reducir movimiento" activado: navegación normal, sin animación.
  * Fuera de la animación la página se renderiza normal (scroll nativo, sin transformaciones 3D).
+ * El árbol tiene la misma forma en reposo y durante la animación (mismos contenedores, misma cara con la misma key),
+ * así React no vuelve a montar la página al arrancar: solo cambian clases y estilos.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { SECTIONS, sectionIndexOf } from '@/lib/sections';
+import { glyphImage } from '@/lib/glyphs';
 import { SectionPreview } from './SectionPreview';
 
 type Phase = 'idle' | 'enter' | 'out' | 'spin' | 'await' | 'in';
@@ -23,12 +26,14 @@ const T_IN = 650;
 const T_CUBE = 720;
 
 type Ctx = { navigate: (href: string) => void; busy: boolean };
-const StageContext = createContext<Ctx>({ navigate: () => {}, busy: false });
+// null = fuera del escenario: SectionLink navega normal (sin animación) en vez de quedarse sin hacer nada.
+const StageContext = createContext<Ctx | null>(null);
 export const useStage = () => useContext(StageContext);
 
 const IDLE: S = { mode: 'none', phase: 'idle', from: 0, to: 0, angle: 0, dir: 1, W: 0, H: 0, scrollY: 0 };
 
-export function Stage({ children }: { children: ReactNode }) {
+/** `chrome`: lo que vive fijo fuera de las caras 3D (menú, barra de estado) pero puede usar la navegación animada. */
+export function Stage({ children, chrome }: { children: ReactNode; chrome?: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [s, setS] = useState<S>(IDLE);
@@ -39,6 +44,19 @@ export function Stage({ children }: { children: ReactNode }) {
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
   const clear = () => { timers.current.forEach(clearTimeout); timers.current = []; };
   useEffect(() => clear, []);
+
+  // Precarga y decodifica los pictogramas de las vistas previas para que estén listos en la primera transición.
+  useEffect(() => {
+    const load = () => SECTIONS.forEach((sec) => {
+      if (!sec.glyph) return;
+      const img = new Image();
+      img.src = glyphImage(sec.glyph);
+      img.decode?.().catch(() => {});
+    });
+    if (typeof window.requestIdleCallback === 'function') { const h = window.requestIdleCallback(load, { timeout: 4000 }); return () => window.cancelIdleCallback(h); }
+    const t = window.setTimeout(load, 1500);
+    return () => clearTimeout(t);
+  }, []);
 
   const finish = useCallback(() => {
     clear();
@@ -78,8 +96,11 @@ export function Stage({ children }: { children: ReactNode }) {
     const url = new URL(href, window.location.href);
     const cur = sectionIndexOf(pathname);
     const to = sectionIndexOf(url.pathname);
+    // Dentro de una terminal del 3D World: si piden volver al mundo, se cierra la terminal; lo demás navega sin animación.
+    const embebido = document.documentElement.classList.contains('embebido');
+    if (embebido && url.pathname === '/3d') { window.parent.postMessage({ tipo: 'u3d-cerrar' }, window.location.origin); return; }
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduced || cur < 0 || to < 0 || cur === to) {
+    if (reduced || embebido || cur < 0 || to < 0 || cur === to) {
       router.push(url.pathname + url.search + url.hash);
       return;
     }
@@ -111,7 +132,17 @@ export function Stage({ children }: { children: ReactNode }) {
   const active = sectionIndexOf(pathname);
   const ctx: Ctx = { navigate, busy: s.mode !== 'none' };
 
-  if (s.mode === 'none') return <StageContext.Provider value={ctx}>{children}</StageContext.Provider>;
+  // En reposo: los mismos contenedores sin clases ni estilos, con la página dentro de su cara.
+  if (s.mode === 'none') {
+    return (
+      <StageContext.Provider value={ctx}>
+        {chrome}
+        <div><div><div><div>
+          {[active].map((i) => <div key={i}><div>{children}</div></div>)}
+        </div></div></div></div>
+      </StageContext.Provider>
+    );
+  }
 
   const { W, H } = s;
   const content = (i: number) =>
@@ -126,6 +157,7 @@ export function Stage({ children }: { children: ReactNode }) {
     const spinning = s.phase === 'spin';
     return (
       <StageContext.Provider value={ctx}>
+        {chrome}
         <div className="stage" style={{ '--W': `${W}px`, '--H': `${H}px` } as CSSProperties}>
           <div className="stage-persp" style={{ perspective: `${W * 2.8}px` }}>
             <div className={`stage-zoom${spinning ? ' is-cube-spinning' : ''}`}>
@@ -147,18 +179,22 @@ export function Stage({ children }: { children: ReactNode }) {
   const zoomedOut = s.phase === 'out' || s.phase === 'spin' || s.phase === 'await';
   const zoom = zoomedOut ? 0.4 : 1;
   const showAll = s.phase !== 'enter' && s.phase !== 'in';
+  // La sombra se queda también al acercarse ('in'): la cara termina llenando la pantalla y la sombra queda fuera de vista.
+  const faceClass = `face${zoomedOut ? ' face--card face--shadow' : s.phase === 'in' ? ' face--shadow' : ''}`;
   return (
     <StageContext.Provider value={ctx}>
+        {chrome}
       <div className="stage" style={{ '--W': `${W}px`, '--H': `${H}px` } as CSSProperties}>
         <div className="stage-persp" style={{ perspective: `${W * 2.2}px` }}>
           <div className="stage-zoom" style={{ transform: `scale3d(${zoom}, ${zoom}, ${zoom})`, transition: `transform ${T_OUT}ms cubic-bezier(0.65,0,0.35,1)` }}>
-            <div className="stage-ring" style={{ transform: `translateZ(${-R}px) rotateY(${s.angle}deg)`, transition: `transform ${T_SPIN}ms cubic-bezier(0.65,0,0.35,1)` }}>
+            {/* Solo se interpola durante el giro: el contenedor viene del reposo (sin transform) y no debe animarse hacia su posición inicial. */}
+            <div className="stage-ring" style={{ transform: `translateZ(${-R}px) rotateY(${s.angle}deg)`, transition: s.phase === 'spin' ? `transform ${T_SPIN}ms cubic-bezier(0.65,0,0.35,1)` : 'none' }}>
               {SECTIONS.map((sec) => {
                 const front = sec.index === active || (s.phase === 'in' && sec.index === s.to);
                 return (
                   <div
                     key={sec.index}
-                    className={`face${zoomedOut ? ' face--card' : ''}`}
+                    className={faceClass}
                     aria-hidden={!front}
                     style={{ transform: `rotateY(${sec.index * STEP}deg) translateZ(${R}px)`, opacity: showAll || front ? 1 : 0 }}
                   >

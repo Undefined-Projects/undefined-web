@@ -1,0 +1,876 @@
+'use client';
+
+/**
+ * Undefined 3D World · El faro.
+ * Un lobby en primera persona (no es un juego): empiezas en la linterna del faro, viendo la tormenta por los vidrios.
+ * Por la escotilla bajas al islote y al muelle, desde donde se ve el faro completo con su luz encendida.
+ *
+ * Motor de raycasting propio. Renderiza a 320×200 y el CSS escala con pixeles nítidos.
+ *  - Linterna: vidrios y barandal como círculos exactos; el piso fuera del vidrio deja ver el islote y el mar muy abajo.
+ *  - Islote: muros por celdas (DDA) con alturas (el faro es alto, la puerta tiene dintel); el mar llega al horizonte.
+ *  - Tormenta: cielo panorámico con nubes, lluvia, relámpagos magenta y el haz del faro girando.
+ *  - Mirar arriba/abajo (inclinación de horizonte), sprites con z-buffer, controles de teclado, mouse y táctiles.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useStage } from './Stage';
+import { PixelAvatar } from './PixelAvatar';
+import { createClient } from '@/lib/supabase/client';
+import { PALETA } from '@/lib/avatar';
+import { T, CIELO_H, CIELO_W, crearTexturas, lampara, mult, retrato, rnd, type Tex } from '@/lib/mundo3d/texturas';
+import {
+  ALTO, ANCHO, CX, CY, INICIO_ISLA, INICIO_LINTERNA, MAPA, OBJETOS, ORILLA, RETRATOS, R_BARANDAL, R_GALERIA, R_VIDRIO,
+  ANCHO_PUERTA, PUERTA_BALCON, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
+} from '@/lib/mundo3d/mapa';
+
+const W = 320;
+const H = 200;
+const FOV = 0.66;
+const TORMENTA = [30, 24, 50];
+const OSCURO = [10, 7, 12];
+const ALTURA_FARO = 9;
+const BANDA = 0.9;        // alto de la linterna en la punta del faro
+const OJO_LINTERNA = ALTURA_FARO - BANDA + 0.5; // altura de los ojos sobre el mar, en la linterna
+const PANELES = 10;       // paneles de vidrio de la linterna
+const PITCH_MIN = -170;   // cuánto se puede mirar hacia abajo (desde el balcón se ve el islote)
+
+// Celdas del islote: 0 mar · 1 interior/puerta · 2 roca · 3 muelle · 4 muro
+const TIPO = new Uint8Array(ANCHO * ALTO);
+for (let y = 0; y < ALTO; y++) for (let x = 0; x < ANCHO; x++) {
+  const c = MAPA[y][x];
+  TIPO[y * ANCHO + x] = c === '~' ? 0 : c === '.' || c === 'P' ? 1 : c === 'r' ? 2 : c === 'd' ? 3 : 4;
+}
+const SUELO_CHAR = ['~', '.', 'r', 'd'];
+const ALTURA: Record<string, number> = { F: ALTURA_FARO, V: ALTURA_FARO, P: ALTURA_FARO, I: 1, E: 1, R: 0.8 };
+type Golpe = { ch: string; perp: number; lado: number; h: number; desde: number };
+const golpes: Golpe[] = [];
+type Texturas = ReturnType<typeof crearTexturas>;
+
+type Sprite = {
+  tipo: 'objeto' | 'retrato' | 'lampara';
+  nivel: Nivel; id: string; x: number; y: number; tex: Tex; escala: number; alto: number; solido: number;
+  objeto?: Objeto; usuario?: string; dist?: number;
+};
+type Interactivo = { etiqueta: string; accion: () => void } | null;
+type Modo = 'inicio' | 'jugando' | 'pausa' | 'terminal';
+/** Terminal abierta: muestra una página del sitio dentro del mundo. */
+type Terminal = { titulo: string; href: string };
+
+/**
+ * Traduce una tecla a una acción. Se revisa la tecla física (code), la letra (key) y el código numérico (keyCode):
+ * algunos sistemas (métodos de entrada en Linux, extensiones, distribuciones de teclado) no mandan los tres.
+ */
+type Accion = 'adelante' | 'atras' | 'izq' | 'der' | 'girarIzq' | 'girarDer' | 'mirarArriba' | 'mirarAbajo' | 'correr' | 'usar' | 'mapa' | 'pausa';
+const POR_CODE: Record<string, Accion> = {
+  KeyW: 'adelante', KeyS: 'atras', KeyA: 'izq', KeyD: 'der', ArrowUp: 'adelante', ArrowDown: 'atras', ArrowLeft: 'girarIzq', ArrowRight: 'girarDer',
+  KeyR: 'mirarArriba', KeyF: 'mirarAbajo', ShiftLeft: 'correr', ShiftRight: 'correr', KeyE: 'usar', Enter: 'usar', NumpadEnter: 'usar', Space: 'usar', KeyM: 'mapa', KeyP: 'pausa',
+};
+const POR_KEY: Record<string, Accion> = {
+  w: 'adelante', s: 'atras', a: 'izq', d: 'der', r: 'mirarArriba', f: 'mirarAbajo', e: 'usar', m: 'mapa', p: 'pausa',
+  arrowup: 'adelante', arrowdown: 'atras', arrowleft: 'girarIzq', arrowright: 'girarDer', shift: 'correr', enter: 'usar', ' ': 'usar',
+};
+const POR_KEYCODE: Record<number, Accion> = { 87: 'adelante', 83: 'atras', 65: 'izq', 68: 'der', 82: 'mirarArriba', 70: 'mirarAbajo', 69: 'usar', 77: 'mapa', 80: 'pausa', 16: 'correr', 13: 'usar', 32: 'usar', 37: 'girarIzq', 38: 'adelante', 39: 'girarDer', 40: 'atras' };
+const accionDe = (e: KeyboardEvent): Accion | undefined => POR_CODE[e.code] ?? POR_KEY[(e.key ?? '').toLowerCase()] ?? POR_KEYCODE[e.keyCode];
+export type Habitante = { u: string; av: string | null };
+
+export function Mundo3D({ comunidad }: { comunidad: Habitante[] }) {
+  const router = useRouter();
+  const stage = useStage();
+  const wrap = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [modo, setModo] = useState<Modo>('inicio');
+  const [zona, setZona] = useState('Linterna del faro');
+  const [aviso, setAviso] = useState<Interactivo>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [yo, setYo] = useState<{ u: string; av: string | null } | null>(null);
+  const [tactil, setTactil] = useState(false);
+  const [mapa, setMapa] = useState(false);
+  const tactilRef = useRef(false);
+
+  const st = useRef({
+    nivel: 'linterna' as Nivel, x: INICIO_LINTERNA.x, y: INICIO_LINTERNA.y, ang: INICIO_LINTERNA.ang, pitch: 0, bob: 0, paso: 0,
+    teclas: new Set<string>(), giroMouse: 0, pitchMouse: 0, palanca: { x: 0, y: 0 }, giroTactil: 0, pitchTactil: 0,
+    mapa: false, modo: 'inicio' as Modo, aviso: null as Interactivo, zona: '', t: 0,
+    rayo: 0, proximoRayo: 3, rayoX: 160, rayoSemilla: 1, fundido: 0, vioBalcon: false,
+  });
+
+  const [terminal, setTerminal] = useState<Terminal | null>(null);
+  /** Abre una sección del sitio en una terminal dentro del mundo (las externas, en otra pestaña). */
+  const ir = useCallback((href: string, externo?: boolean, titulo = '') => {
+    if (externo) { document.exitPointerLock?.(); window.open(href, '_blank', 'noopener'); return; }
+    document.exitPointerLock?.();
+    st.current.modo = 'terminal'; st.current.teclas.clear(); setModo('terminal');
+    setTerminal({ titulo: titulo || href, href });
+  }, []);
+  /** Salir del mundo hacia la página normal (desde la terminal). */
+  const salirA = useCallback((href: string) => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    if (stage) stage.navigate(href); else router.push(href);
+  }, [router, stage]);
+
+  const avisar = useCallback((m: string, ms = 3000) => {
+    setToast(m);
+    window.setTimeout(() => setToast((t) => (t === m ? null : t)), ms);
+  }, []);
+
+  /** Cambia de nivel con un fundido a negro. */
+  const cambiarNivel = useCallback((nivel: Nivel) => {
+    const s = st.current;
+    s.fundido = 1;
+    s.nivel = nivel;
+    if (nivel === 'isla') { Object.assign(s, { x: INICIO_ISLA.x, y: INICIO_ISLA.y, ang: INICIO_ISLA.ang, pitch: 18 }); avisar('» Bajaste al islote. Mira hacia arriba: el faro sigue encendido.'); }
+    else { const [x, y] = polar(2.0, 140); Object.assign(s, { x, y, ang: (140 * Math.PI) / 180, pitch: 0 }); avisar('» De vuelta en la linterna.'); }
+  }, [avisar]);
+
+  // ── Recursos ─────────────────────────────────────────────────────
+  const recursos = useRef<{ tex: Texturas; sprites: Sprite[]; lamparas: Tex[] } | null>(null);
+  useEffect(() => {
+    const tex = crearTexturas();
+    const lamparas = Array.from({ length: 8 }, (_, i) => lampara(i / 7)); // 8 niveles de brillo
+    const sprites: Sprite[] = [
+      ...OBJETOS.map((o) => ({
+        tipo: 'objeto' as const, nivel: o.nivel, id: o.id, x: o.x, y: o.y, tex: tex.objetos[o.sprite],
+        escala: o.sprite === 'escotilla' ? 0.62 : 0.78, alto: o.sprite === 'escotilla' ? 0.19 : 0.11,
+        solido: o.sprite === 'letrero' || o.sprite === 'escotilla' ? 0 : 0.2, objeto: o,
+      })),
+      ...comunidad.slice(0, RETRATOS.length).map((h, i) => ({
+        tipo: 'retrato' as const, nivel: 'isla' as Nivel, id: `r-${h.u}`, x: RETRATOS[i][0], y: RETRATOS[i][1], tex: retrato(h.av, PALETA), escala: 0.42, alto: -0.06, solido: 0, usuario: h.u,
+      })),
+      { tipo: 'lampara', nivel: 'linterna', id: 'lampara', x: CX, y: CY, tex: lamparas[4], escala: 1.35, alto: -0.17, solido: 0 },
+    ];
+    recursos.current = { tex, sprites, lamparas };
+  }, [comunidad]);
+
+  useEffect(() => {
+    setTactil(window.matchMedia('(pointer: coarse)').matches);
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL) return;
+    const supabase = createClient();
+    supabase.auth.getSession().then(async ({ data }) => {
+      const uid = data.session?.user.id;
+      if (!uid) return;
+      const { data: p } = await supabase.from('perfiles').select('usuario, avatar').eq('id', uid).maybeSingle();
+      if (p) setYo({ u: p.usuario, av: p.avatar });
+    });
+  }, []);
+  useEffect(() => { tactilRef.current = tactil; }, [tactil]);
+
+  // ── Motor ────────────────────────────────────────────────────────
+  useEffect(() => {
+    const cv = canvas.current!;
+    const ctx = cv.getContext('2d')!;
+    const img = ctx.createImageData(W, H);
+    const buf = new Uint32Array(img.data.buffer);
+    const zbuf = new Float64Array(W);
+    const cielo = new Uint8Array(W * H);    // se ve el cielo
+    const afuera = new Uint8Array(W * H);   // se ve el exterior (cielo, mar, islote): ahí cae la lluvia
+    const angCol = new Float64Array(W);
+    for (let x = 0; x < W; x++) angCol[x] = Math.atan((2 * x / W - 1) * FOV);
+    const prof = new Float32Array(W * H);   // profundidad por pixel (objetos y barandal), para los vidrios
+    const vidrio1 = new Float64Array(W), vidrio2 = new Float64Array(W);
+    const s = st.current;
+    const azar = rnd(77);
+    // Fuente pixel del sitio para los letreros (next/font le pone un nombre interno: se lee de la variable CSS).
+    const css = getComputedStyle(document.documentElement);
+    const fPixel = css.getPropertyValue('--font-pixel').trim() || 'monospace';
+    const fMono = css.getPropertyValue('--font-mono').trim() || 'monospace';
+    document.fonts?.load(`8px ${fPixel}`).catch(() => {});
+    /** Nombre corto de cada objeto (lo que va en su letrero). */
+    const nombreDe = (sp: Sprite) => sp.objeto ? (sp.objeto.etiqueta.split(' · ')[1] ?? sp.objeto.etiqueta).replace(' @undefinedcuu', '') : sp.usuario ? `@${sp.usuario}` : '';
+    const gotas = Array.from({ length: 240 }, () => ({ x: azar() * W, y: azar() * H, v: 1.6 + azar() * 1.4, l: 3 + ((azar() * 5) | 0) }));
+    const gotasVidrio = new Uint8Array(4096).map(() => (azar() < 0.018 ? 1 : 0)); // gotas pegadas al vidrio
+    let raf = 0;
+    let antes = performance.now();
+
+    const tipo = (x: number, y: number) => {
+      const xi = Math.floor(x), yi = Math.floor(y);
+      return xi < 0 || yi < 0 || xi >= ANCHO || yi >= ALTO ? 0 : TIPO[yi * ANCHO + xi];
+    };
+    const niebla = (c: number, d: number, dentro: boolean) => {
+      const f = Math.min(1, d / (dentro ? 9 : 17));
+      const k = f * f, q = 1 - k, n = dentro ? OSCURO : TORMENTA;
+      return (0xff000000 | ((((c >>> 16) & 255) * q + n[2] * k) << 16) | ((((c >>> 8) & 255) * q + n[1] * k) << 8) | ((c & 255) * q + n[0] * k)) >>> 0;
+    };
+    /** Color del mar en un punto (tres ondas que se cruzan, crestas y espuma en la orilla). */
+    const mar = (fx: number, fy: number, t: number, d = 0) => {
+      const fino = 1 / (1 + d * 0.12); // de lejos, las ondas finas se promedian (evita bloques)
+      const w = Math.sin(fx * 1.1 + t * 1.1) * (1 - fino) * 1.4 + (Math.sin(fx * 4.3 + t * 2.1) + Math.sin(fy * 3.7 - t * 1.6 + fx * 0.8) + 0.7 * Math.sin((fx - fy) * 6.1 + t * 2.9)) * fino;
+      let r = 18 + w * 6, g = 15 + w * 4, b = 40 + w * 11;
+      if (w > 1.5) { const k = Math.min(1, (w - 1.5) / 0.9); r += 55 * k; g += 42 * k; b += 70 * k; }
+      const xi = Math.floor(fx), yi = Math.floor(fy);
+      if (xi >= 0 && yi >= 0 && xi < ANCHO && yi < ALTO && ORILLA[yi * ANCHO + xi] && Math.sin(fx * 9 + t * 3) * Math.sin(fy * 9 - t * 2.2) > 0.35) { r = r * 0.4 + 120; g = g * 0.4 + 105; b = b * 0.4 + 150; }
+      return (0xff000000 | (Math.max(0, b) << 16) | (Math.max(0, g) << 8) | Math.max(0, r)) >>> 0;
+    };
+    /** El islote visto en un punto del suelo (mar, roca, muelle o el techo del faro). */
+    const suelo = (fx: number, fy: number, t: number, tex: Texturas, d: number) => {
+      const tp = tipo(fx, fy);
+      if (tp === 0) return mar(fx, fy, t, d);
+      const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
+      if (tp === 4 || tp === 1) return tex.paredes.F[ty * T + tx];
+      return tex.suelos[SUELO_CHAR[tp]][ty * T + tx];
+    };
+    const cieloEn = (x: number, y: number, hz: number, tex: Texturas, nubes: number) => {
+      const v = Math.min(CIELO_H - 1, Math.max(0, (((y - hz + H * 0.95) / (H * 0.95)) * CIELO_H) | 0));
+      const a = s.ang + angCol[x];
+      const u = ((((a / (Math.PI * 2)) * CIELO_W + nubes) % CIELO_W) + CIELO_W) % CIELO_W | 0;
+      return tex.cielo[v * CIELO_W + u];
+    };
+
+    /** El visitante es un círculo; se revisa contra la geometría real (círculos en la linterna, celdas en el islote). */
+    const RADIO = 0.2;
+    const libre = (x: number, y: number) => {
+      if (s.nivel === 'linterna') { if (!caminableLinterna(x, y, RADIO)) return false; }
+      else {
+        // 8 puntos del contorno + centro: no se atora en esquinas ni choca antes de tiempo.
+        if (!caminable(x, y)) return false;
+        for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; if (!caminable(x + Math.cos(a) * RADIO, y + Math.sin(a) * RADIO)) return false; }
+      }
+      for (const sp of recursos.current!.sprites) if (sp.nivel === s.nivel && sp.solido && (sp.x - x) ** 2 + (sp.y - y) ** 2 < (sp.solido + RADIO) ** 2) return false;
+      return true;
+    };
+    /** Avanza en pasos cortos; si choca, se desliza por la pared en lugar de detenerse. */
+    const mover = (dx: number, dy: number) => {
+      const pasos = Math.max(1, Math.ceil(Math.hypot(dx, dy) / 0.05));
+      const px = dx / pasos, py = dy / pasos;
+      for (let i = 0; i < pasos; i++) {
+        if (libre(s.x + px, s.y + py)) { s.x += px; s.y += py; }
+        else if (px && libre(s.x + px, s.y)) s.x += px;
+        else if (py && libre(s.x, s.y + py)) s.y += py;
+        else break;
+      }
+    };
+
+    const actualizar = (dt: number) => {
+      const k = s.teclas;
+      const correr = k.has('correr') ? 1.7 : 1;
+      let avance = (k.has('adelante') ? 1 : 0) - (k.has('atras') ? 1 : 0) - s.palanca.y;
+      let lateral = (k.has('der') ? 1 : 0) - (k.has('izq') ? 1 : 0) + s.palanca.x;
+      s.ang += ((k.has('girarDer') ? 1 : 0) - (k.has('girarIzq') ? 1 : 0)) * 2.4 * dt + s.giroMouse + s.giroTactil;
+      s.pitch = Math.max(PITCH_MIN, Math.min(150, s.pitch + s.pitchMouse + s.pitchTactil + ((k.has('mirarArriba') ? 1 : 0) - (k.has('mirarAbajo') ? 1 : 0)) * 140 * dt));
+      s.giroMouse = 0; s.giroTactil = 0; s.pitchMouse = 0; s.pitchTactil = 0;
+      const n = Math.hypot(avance, lateral);
+      if (n > 1) { avance /= n; lateral /= n; }
+      const v = (s.nivel === 'linterna' ? 2.2 : 3) * correr * dt, cx = Math.cos(s.ang), cy = Math.sin(s.ang);
+      if (avance || lateral) {
+        mover((cx * avance - cy * lateral) * v, (cy * avance + cx * lateral) * v);
+        s.paso += dt * 9 * correr; s.bob = Math.sin(s.paso) * 2;
+      } else s.bob *= 0.85;
+
+      const z = s.nivel === 'linterna' ? (enBalcon(s.x, s.y) ? 'Balcón del faro' : 'Linterna del faro') : zonaEn(s.x, s.y);
+      if (z !== s.zona) {
+        if (z === 'Balcón del faro' && !s.vioBalcon) { s.vioBalcon = true; avisar('» Saliste al balcón. Asómate por el barandal y mira hacia abajo: ahí está el islote.', 4500); }
+        s.zona = z; setZona(z);
+      }
+
+      // Lo que tienes enfrente
+      let mejor: Interactivo = null, mejorD = 1.8;
+      const mira = (x: number, y: number) => {
+        const d = Math.hypot(x - s.x, y - s.y);
+        let a = Math.atan2(y - s.y, x - s.x) - s.ang;
+        a = Math.atan2(Math.sin(a), Math.cos(a));
+        return d < mejorD && Math.abs(a) < 0.55 ? d : 0;
+      };
+      for (const sp of recursos.current!.sprites) {
+        if (sp.nivel !== s.nivel || sp.tipo === 'lampara') continue;
+        const d = mira(sp.x, sp.y);
+        if (!d) continue;
+        mejorD = d;
+        if (sp.objeto) {
+          const o = sp.objeto;
+          mejor = o.accion
+            ? { etiqueta: `Usar ${o.etiqueta}`, accion: () => cambiarNivel(o.accion === 'bajar' ? 'isla' : 'linterna') }
+            : { etiqueta: `Usar ${o.etiqueta}${o.externo ? ' ↗' : ''}`, accion: () => ir(o.href ?? '/', o.externo, o.etiqueta.split(' · ')[1] ?? o.etiqueta) };
+        } else { const u = sp.usuario!; mejor = { etiqueta: `Ver el retrato de @${u}`, accion: () => ir(`/hackers/${u}`, false, `@${u}`) }; }
+      }
+      mejorD = Math.max(mejorD, 2.2);
+      if (s.nivel === 'isla' && mira(CX, CY)) mejor = { etiqueta: 'Subir por la escalera a la linterna', accion: () => cambiarNivel('linterna') };
+      if (mejor?.etiqueta !== s.aviso?.etiqueta) { s.aviso = mejor; setAviso(mejor); }
+    };
+
+    // ── Linterna: piso/cielo con dos planos (linterna y el islote muy abajo), vidrios y barandal circulares
+    const dibujarLinterna = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, tex: Texturas, t: number, nubes: number) => {
+      const rdx0 = dirX - planeX, rdy0 = dirY - planeY, rdx1 = dirX + planeX, rdy1 = dirY + planeY;
+      const escalaAbajo = OJO_LINTERNA / 0.5;
+      for (let y = 0; y < H; y++) {
+        const p = y - hz, fila = y * W;
+        if (p === 0) { for (let x = 0; x < W; x++) { buf[fila + x] = cieloEn(x, y, hz, tex, nubes); cielo[fila + x] = 1; afuera[fila + x] = 1; } continue; }
+        const d = (0.5 * H) / Math.abs(p);
+        const sx = (d * (rdx1 - rdx0)) / W, sy = (d * (rdy1 - rdy0)) / W;
+        let fx = s.x + d * rdx0, fy = s.y + d * rdy0;
+        for (let x = 0; x < W; x++, fx += sx, fy += sy) {
+          const r = Math.hypot(fx - CX, fy - CY);
+          const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
+          cielo[fila + x] = 0; afuera[fila + x] = 0;
+          if (p < 0) {
+            if (r < R_VIDRIO) buf[fila + x] = niebla(tex.cupula[ty * T + tx], d * 1.4, true);
+            else { buf[fila + x] = cieloEn(x, y, hz, tex, nubes); cielo[fila + x] = 1; afuera[fila + x] = 1; }
+          } else if (r < R_VIDRIO) {
+            buf[fila + x] = niebla(tex.rejilla[ty * T + tx], d * 1.2, true);
+          } else if (r < R_GALERIA) {
+            buf[fila + x] = niebla(tex.galeria[ty * T + tx], d, false); afuera[fila + x] = 1;
+            if (r > R_GALERIA - 0.12) buf[fila + x] = niebla(0xff2a2236, d, false); // borde de la galería
+          } else {
+            // El islote y el mar, muy abajo
+            const d0 = d * escalaAbajo;
+            const gx = s.x + (fx - s.x) * escalaAbajo, gy = s.y + (fy - s.y) * escalaAbajo;
+            buf[fila + x] = niebla(suelo(gx, gy, t, tex, d0), d0 * 0.5, false); afuera[fila + x] = 1;
+          }
+        }
+      }
+      // Barandal: intersección exacta del rayo con el círculo (siempre estás dentro de él).
+      // Si estás en el balcón y la linterna queda entre tú y el barandal del otro lado, ese tramo no se ve.
+      const ox = s.x - CX, oy = s.y - CY;
+      const c0 = ox * ox + oy * oy;
+      for (let x = 0; x < W; x++) {
+        const cam = (2 * x) / W - 1;
+        const rx = dirX + planeX * cam, ry = dirY + planeY * cam;
+        const a = rx * rx + ry * ry, b = ox * rx + oy * ry;
+        zbuf[x] = Infinity;
+        // Vidrio: dos cortes posibles (entrada y salida del cilindro)
+        const dv = b * b - a * (c0 - R_VIDRIO * R_VIDRIO);
+        vidrio1[x] = vidrio2[x] = -1;
+        if (dv > 0) { const q = Math.sqrt(dv); vidrio1[x] = (-b - q) / a; vidrio2[x] = (-b + q) / a; }
+        if (vidrio1[x] > 0.05) continue; // desde el balcón, la linterna tapa el barandal de atrás
+        const tB = (-b + Math.sqrt(b * b - a * (c0 - R_BARANDAL * R_BARANDAL))) / a;
+        if (tB < 1.1) continue; // recargado en el barandal: queda debajo de la vista
+        const alto = H / tB, base = hz + alto / 2, tope = base - alto * 0.42;
+        const ang = Math.atan2(oy + ry * tB, ox + rx * tB);
+        const poste = ((ang / (Math.PI * 2)) * 72 + 72) % 1 < 0.18;
+        for (let y = Math.max(0, tope | 0); y <= Math.min(H - 1, base | 0); y++) {
+          const u = (base - y) / alto;
+          if (!(poste || u > 0.36 || (u > 0.18 && u < 0.22))) continue;
+          const k = y * W + x;
+          buf[k] = niebla(0xff4a3a5a, tB, false); afuera[k] = 0; cielo[k] = 0; prof[k] = tB;
+        }
+      }
+    };
+
+    /** Vidrios de la linterna (se pintan al final para respetar la profundidad de los objetos de adentro). */
+    const dibujarVidrios = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, t: number) => {
+      const ox = s.x - CX, oy = s.y - CY;
+      for (let x = 0; x < W; x++) {
+        const cam = (2 * x) / W - 1;
+        const rx = dirX + planeX * cam, ry = dirY + planeY * cam;
+        for (const tV of [vidrio2[x], vidrio1[x]]) { // primero el de atrás, luego el de adelante
+          if (tV <= 0.05) continue;
+          const deAfuera = tV === vidrio1[x];
+          const alto = H / tV, base = hz + alto / 2, tope = base - alto * (deAfuera ? 1.45 : 1);
+          const ang = Math.atan2(oy + ry * tV, ox + rx * tV);
+          const panel = ((ang / (Math.PI * 2)) * PANELES + PANELES) % 1;
+          const dPuerta = Math.abs(Math.atan2(Math.sin(ang - PUERTA_BALCON), Math.cos(ang - PUERTA_BALCON)));
+          const puerta = dPuerta < ANCHO_PUERTA + 0.03;
+          const marcoV = panel < 0.05 || panel > 0.95 || (Math.abs(dPuerta - ANCHO_PUERTA - 0.03) < 0.02);
+          const col = ((ang / (Math.PI * 2)) * 1024 + 1024) & 1023;
+          for (let y = Math.max(0, tope | 0); y <= Math.min(H - 1, base | 0); y++) {
+            const k = y * W + x;
+            if (prof[k] < tV) continue; // algo más cerca (la lámpara, un mueble)
+            const u = (base - y) / alto;
+            if (u > 1) { // techo de la linterna visto desde el balcón
+              buf[k] = niebla(u > 1.38 ? 0xff1a2a3a : (((u * 20) | 0) % 2 ? 0xff18243a : 0xff20304a), tV, false); afuera[k] = 0; cielo[k] = 0; prof[k] = tV;
+              continue;
+            }
+            if (marcoV || u < 0.06 || u > 0.94 || (!puerta && Math.abs(u - 0.5) < 0.012)) {
+              buf[k] = niebla(u < 0.06 ? 0xff1a2a3a : puerta && u > 0.94 ? 0xff3a5aba : 0xff1e1a26, tV, true); afuera[k] = 0; cielo[k] = 0; prof[k] = tV;
+              continue;
+            }
+            if (puerta) continue; // la puerta está abierta: no hay vidrio
+            const c = buf[k];
+            // Tinte azulado del vidrio + gotas pegadas que resbalan despacio
+            let r = (c & 255) * 0.82 + 8, g = ((c >>> 8) & 255) * 0.85 + 10, bb = ((c >>> 16) & 255) * 0.88 + 22;
+            if (gotasVidrio[(col + ((((u * 90) | 0) - ((t * 4) | 0)) * 131)) & 4095]) { r += 26; g += 26; bb += 38; }
+            buf[k] = (0xff000000 | (Math.min(255, bb) << 16) | (Math.min(255, g) << 8) | Math.min(255, r)) >>> 0;
+          }
+        }
+      }
+    };
+
+    // ── Islote: piso/mar/cielo y muros por celdas
+    const dibujarIsla = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, tex: Texturas, t: number, nubes: number) => {
+      const adentroFaro = tipo(s.x, s.y) === 1;
+      const rdx0 = dirX - planeX, rdy0 = dirY - planeY, rdx1 = dirX + planeX, rdy1 = dirY + planeY;
+      for (let y = 0; y < H; y++) {
+        const p = y - hz, fila = y * W;
+        if (p === 0) { for (let x = 0; x < W; x++) { buf[fila + x] = niebla(0, 99, false); cielo[fila + x] = 0; afuera[fila + x] = 1; } continue; }
+        const d = (0.5 * H) / Math.abs(p);
+        const sx = (d * (rdx1 - rdx0)) / W, sy = (d * (rdy1 - rdy0)) / W;
+        let fx = s.x + d * rdx0, fy = s.y + d * rdy0;
+        for (let x = 0; x < W; x++, fx += sx, fy += sy) {
+          const tp = tipo(fx, fy);
+          cielo[fila + x] = 0; afuera[fila + x] = tp === 1 ? 0 : 1;
+          if (p < 0) {
+            if (tp === 1 || tp === 4) {
+              const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
+              buf[fila + x] = niebla(tex.techo[ty * T + tx], d, true); afuera[fila + x] = 0;
+            } else { buf[fila + x] = cieloEn(x, y, hz, tex, nubes); cielo[fila + x] = 1; }
+          } else if (tp === 0 || tp === 4) buf[fila + x] = niebla(mar(fx, fy, t, d), d, false);
+          else {
+            const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
+            buf[fila + x] = niebla(tex.suelos[SUELO_CHAR[tp]][ty * T + tx], d, tp === 1);
+          }
+        }
+      }
+      for (let x = 0; x < W; x++) {
+        const cam = (2 * x) / W - 1;
+        const rx = dirX + planeX * cam, ry = dirY + planeY * cam;
+        let mx = Math.floor(s.x), my = Math.floor(s.y);
+        const ddx = Math.abs(1 / rx), ddy = Math.abs(1 / ry);
+        const stx = rx < 0 ? -1 : 1, sty = ry < 0 ? -1 : 1;
+        let sdx = rx < 0 ? (s.x - mx) * ddx : (mx + 1 - s.x) * ddx;
+        let sdy = ry < 0 ? (s.y - my) * ddy : (my + 1 - s.y) * ddy;
+        let lado = 0, n = 0, maxAlto = 0, cerca = Infinity;
+        for (let i = 0; i < 90 && n < 3; i++) {
+          if (sdx < sdy) { sdx += ddx; mx += stx; lado = 0; } else { sdy += ddy; my += sty; lado = 1; }
+          if (mx < 0 || my < 0 || mx >= ANCHO || my >= ALTO) break; // mar abierto
+          const ch = MAPA[my][mx];
+          if (ch === 'P') { // puerta: solo el dintel; el rayo sigue
+            if (!adentroFaro) golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h: ALTURA_FARO, desde: 1 };
+            continue;
+          }
+          if (TIPO[my * ANCHO + mx] !== 4) continue;
+          const h = adentroFaro && (ch === 'F' || ch === 'V') ? 1 : ALTURA[ch] ?? 1;
+          if (h <= maxAlto) continue;
+          golpes[n++] = { ch, perp: lado === 0 ? sdx - ddx : sdy - ddy, lado, h, desde: 0 };
+          if (cerca === Infinity) cerca = golpes[n - 1].perp;
+          maxAlto = h;
+          if (h >= 3 || adentroFaro) break;
+        }
+        zbuf[x] = cerca;
+        for (let g = n - 1; g >= 0; g--) {
+          const { ch, perp, lado: ld, h, desde } = golpes[g];
+          const alto = H / perp, base = hz + alto / 2, tope = base - alto * h;
+          const y0 = Math.max(0, Math.ceil(tope)), y1 = Math.min(H - 1, Math.floor(base - alto * desde));
+          let wx = ld === 0 ? s.y + perp * ry : s.x + perp * rx;
+          wx -= Math.floor(wx);
+          let tx = (wx * T) | 0;
+          if ((ld === 0 && rx > 0) || (ld === 1 && ry < 0)) tx = T - tx - 1;
+          const interiorMuro = ch === 'I' || ch === 'E' || adentroFaro;
+          const alta = h >= 3;
+          for (let y = y0; y <= y1; y++) {
+            const u = (base - y) / alto, k = y * W + x;
+            let c: number;
+            if (alta && u > h - BANDA) {
+              // La linterna encendida: no le afecta la bruma (se ve de lejos)
+              c = tex.linternaEncendida[Math.min(63, (((h - u) / BANDA) * T) | 0) * T + tx];
+              if (u > h - BANDA * 0.9 && u < h - BANDA * 0.16) { buf[k] = c; cielo[k] = 0; afuera[k] = 0; continue; }
+            } else {
+              const tt = (alta && u > 1) || ch === 'P' ? tex.paredes.F : tex.paredes[ch];
+              c = tt[((((1 - (u % 1)) * T) | 0) & 63) * T + tx];
+            }
+            if (ld === 1) c = mult(c, 0.74);
+            // La torre del faro se ve completa desde lejos: menos bruma y un poco más de luz.
+            buf[k] = alta && !adentroFaro ? niebla(mult(c, 1.35), perp * 0.45, false) : niebla(c, perp, interiorMuro);
+            cielo[k] = 0; if (adentroFaro) afuera[k] = 0;
+          }
+        }
+      }
+      return adentroFaro;
+    };
+
+    /**
+     * Letreros sobre cada objeto: nombre de su sección, siempre de frente, tapados por paredes y por la lámpara,
+     * y desvanecidos con la distancia. Se dibujan sobre la imagen ya hecha (a 320×200, así se ven pixelados).
+     */
+    const dibujarLetreros = (dirX: number, dirY: number, planeX: number, planeY: number, hz: number) => {
+      const R = recursos.current!;
+      const inv = 1 / (planeX * dirY - dirX * planeY);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const lista = R.sprites.filter((sp) => sp.nivel === s.nivel && (sp.objeto || sp.usuario));
+      lista.sort((a, b) => b.dist! - a.dist!);
+      for (const sp of lista) {
+        const ox = sp.x - s.x, oy = sp.y - s.y;
+        const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
+        const lejos = sp.usuario ? 4 : s.nivel === 'linterna' ? 7 : 10;
+        if (tY <= 0.3 || tY > lejos) continue;
+        const cx = (W / 2) * (1 + tX / tY);
+        const col = Math.round(cx);
+        if (col < 0 || col >= W || zbuf[col] < tY) continue; // detrás de una pared o del vidrio
+        // Que no lo tape la lámpara (en la linterna): si la lámpara está entre tú y el objeto, se omite.
+        if (s.nivel === 'linterna' && !sp.usuario) {
+          const lx = CX - s.x, ly = CY - s.y, ll = Math.hypot(lx, ly), dd = Math.hypot(ox, oy);
+          if (ll < dd && Math.abs(lx * oy - ly * ox) / dd < 0.38 && lx * ox + ly * oy > 0) continue;
+        }
+        const tam = (H / tY) * sp.escala;
+        const arriba = hz + (sp.alto * H) / tY - tam / 2 - 6;
+        const texto = nombreDe(sp).toUpperCase();
+        const fs = sp.usuario ? 6 : tY < 2.2 ? 9 : 8;
+        ctx.font = `${fs}px ${sp.usuario ? fMono : fPixel}`;
+        const w = Math.ceil(ctx.measureText(texto).width) + 8, h = fs + 5;
+        const x0 = Math.round(cx - w / 2), y0 = Math.round(Math.max(2, arriba - h));
+        const alfa = Math.max(0, Math.min(1, (lejos - tY) / 2.5));
+        ctx.globalAlpha = alfa * 0.92;
+        ctx.fillStyle = '#0a070c'; ctx.fillRect(x0, y0, w, h);
+        ctx.fillStyle = sp.objeto?.accion ? '#3ddc97' : sp.usuario ? '#4f86ee' : '#fa39ba';
+        ctx.fillRect(x0, y0, w, 1); ctx.fillRect(x0, y0 + h - 1, w, 1); ctx.fillRect(x0, y0, 1, h); ctx.fillRect(x0 + w - 1, y0, 1, h);
+        ctx.fillRect(Math.round(cx), y0 + h, 1, Math.max(0, Math.min(6, arriba - y0 - h + 6))); // patita hacia el objeto
+        ctx.globalAlpha = alfa;
+        ctx.fillStyle = sp.objeto?.externo ? '#ffd3ee' : '#ffd3ee';
+        ctx.fillText(texto, Math.round(cx), y0 + h / 2 + 0.5);
+      }
+      // Escalera del islote (subir a la linterna)
+      if (s.nivel === 'isla') {
+        const ox = CX - s.x, oy = CY - s.y;
+        const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
+        const col = Math.round((W / 2) * (1 + tX / tY));
+        if (tY > 0.3 && tY < 5 && col >= 0 && col < W && zbuf[col] >= tY - 1) {
+          const texto = 'SUBIR A LA LINTERNA';
+          ctx.font = `8px ${fPixel}`;
+          const w = Math.ceil(ctx.measureText(texto).width) + 8, cx = (W / 2) * (1 + tX / tY), y0 = Math.round(hz - (H / tY) * 0.6);
+          ctx.globalAlpha = 0.9; ctx.fillStyle = '#0a070c'; ctx.fillRect(Math.round(cx - w / 2), y0, w, 13);
+          ctx.fillStyle = '#3ddc97'; ctx.fillRect(Math.round(cx - w / 2), y0, w, 1); ctx.fillRect(Math.round(cx - w / 2), y0 + 12, w, 1);
+          ctx.globalAlpha = 1; ctx.fillStyle = '#ffd3ee'; ctx.fillText(texto, Math.round(cx), y0 + 7);
+        }
+      }
+      ctx.globalAlpha = 1;
+    };
+
+    const dibujar = () => {
+      const R = recursos.current;
+      if (!R) return;
+      const { tex } = R;
+      const t = s.t;
+      const dirX = Math.cos(s.ang), dirY = Math.sin(s.ang);
+      const planeX = -dirY * FOV, planeY = dirX * FOV;
+      const hz = (H / 2 + s.pitch + s.bob) | 0;
+      const nubes = t * 6;
+      const haz = t * 0.8; // dirección del haz del faro
+
+      let adentro = false;
+      const balcon = s.nivel === 'linterna' && enBalcon(s.x, s.y);
+      prof.fill(Infinity);
+      if (s.nivel === 'linterna') dibujarLinterna(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
+      else adentro = dibujarIsla(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
+
+      // ── Haz del faro: franja que gira (fuerte en el cielo, tenue sobre el mar)
+      for (let x = 0; x < W; x++) {
+        const a = s.ang + angCol[x];
+        const d = Math.min(Math.abs(Math.atan2(Math.sin(a - haz), Math.cos(a - haz))), Math.abs(Math.atan2(Math.sin(a - haz - Math.PI), Math.cos(a - haz - Math.PI))));
+        if (d > 0.24) continue;
+        const k = (1 - d / 0.24) ** 2;
+        for (let y = 0; y < H; y++) {
+          const i = y * W + x;
+          if (!afuera[i]) continue;
+          const f = cielo[i] ? k * (0.3 + 0.7 * Math.max(0, Math.min(1, (y - hz + H) / H))) * 0.8 : k * 0.22;
+          const c = buf[i];
+          buf[i] = (0xff000000 | (Math.min(255, ((c >>> 16) & 255) + 150 * f) << 16) | (Math.min(255, ((c >>> 8) & 255) + 200 * f) << 8) | Math.min(255, (c & 255) + 255 * f)) >>> 0;
+        }
+      }
+
+      // ── Halo de la linterna (desde el islote): resplandor que crece cuando el haz te apunta
+      if (s.nivel === 'isla' && !adentro) {
+        const ox = CX - s.x, oy = CY - s.y;
+        const inv0 = 1 / (planeX * dirY - dirX * planeY);
+        const tX = inv0 * (dirY * ox - dirX * oy), tY = inv0 * (-planeY * ox + planeX * oy);
+        if (tY > 1) {
+          const sxp = (W / 2) * (1 + tX / tY), syp = hz + ((0.5 - (ALTURA_FARO - BANDA * 0.5)) * H) / tY;
+          const hacia = Math.atan2(s.y - CY, s.x - CX);
+          const dh = Math.min(Math.abs(Math.atan2(Math.sin(hacia - haz), Math.cos(hacia - haz))), Math.abs(Math.atan2(Math.sin(hacia - haz - Math.PI), Math.cos(hacia - haz - Math.PI))));
+          const fuerza = 0.35 + 0.65 * Math.max(0, 1 - dh / 0.5) ** 2;
+          const rad = (H / tY) * (2.2 + 2.5 * fuerza);
+          for (let y = Math.max(0, (syp - rad) | 0); y < Math.min(H, syp + rad); y++) for (let x = Math.max(0, (sxp - rad) | 0); x < Math.min(W, sxp + rad); x++) {
+            const q = 1 - Math.hypot(x - sxp, y - syp) / rad;
+            if (q <= 0) continue;
+            const f = q * q * fuerza * 0.9, i = y * W + x, c = buf[i];
+            buf[i] = (0xff000000 | (Math.min(255, ((c >>> 16) & 255) + 120 * f) << 16) | (Math.min(255, ((c >>> 8) & 255) + 190 * f) << 8) | Math.min(255, (c & 255) + 255 * f)) >>> 0;
+          }
+        }
+      }
+
+      // ── Sprites del nivel (de lejos a cerca)
+      const lista = R.sprites;
+      for (const sp of lista) sp.dist = (sp.x - s.x) ** 2 + (sp.y - s.y) ** 2;
+      lista.sort((a, b) => b.dist! - a.dist!);
+      const inv = 1 / (planeX * dirY - dirX * planeY);
+      for (const sp of lista) {
+        if (sp.nivel !== s.nivel) continue;
+        let textura = sp.tex;
+        if (sp.tipo === 'lampara') {
+          // Brilla más cuando el haz apunta hacia ti
+          const hacia = Math.atan2(s.y - CY, s.x - CX);
+          const d = Math.min(Math.abs(Math.atan2(Math.sin(hacia - haz), Math.cos(hacia - haz))), Math.abs(Math.atan2(Math.sin(hacia - haz - Math.PI), Math.cos(hacia - haz - Math.PI))));
+          textura = R.lamparas[Math.round((1 - Math.min(1, d / 1.2)) * 7)];
+        }
+        const ox = sp.x - s.x, oy = sp.y - s.y;
+        const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
+        if (tY <= 0.15) continue;
+        const cxp = ((W / 2) * (1 + tX / tY)) | 0;
+        const tam = ((H / tY) * sp.escala) | 0;
+        const ya = hz + (((sp.alto * H) / tY) | 0) - (tam >> 1), xa = cxp - (tam >> 1);
+        const dentroSp = s.nivel === 'linterna' || tipo(sp.x, sp.y) === 1;
+        for (let x = Math.max(0, xa); x < Math.min(W, xa + tam); x++) {
+          if (tY >= zbuf[x]) continue;
+          const tx = (((x - xa) * T) / tam) | 0;
+          for (let y = Math.max(0, ya); y < Math.min(H, ya + tam); y++) {
+            const c = textura[((((y - ya) * T) / tam) | 0) * T + tx];
+            if (c >>> 24 === 0) continue;
+            const k = y * W + x;
+            buf[k] = sp.tipo === 'lampara' ? c : niebla(c, tY, dentroSp); cielo[k] = 0; afuera[k] = 0; prof[k] = tY;
+          }
+        }
+      }
+      if (s.nivel === 'linterna') dibujarVidrios(hz, dirX, dirY, planeX, planeY, t);
+
+      const flash = s.rayo;
+      // ── Relámpago: rayo zigzagueante en el cielo
+      if (flash > 0.3 && !adentro) {
+        const r2 = rnd(s.rayoSemilla);
+        let x = s.rayoX;
+        for (let y = 0; y < Math.min(H, hz); y++) {
+          x += (r2() - 0.5) * 3.2;
+          const xi = x | 0;
+          for (const [dx, c] of [[0, 0xffffffff], [1, 0xffeed3ff], [-1, 0xffba39fa]] as const) {
+            const k = y * W + xi + dx;
+            if (xi + dx >= 0 && xi + dx < W && cielo[k]) buf[k] = c;
+          }
+          if (r2() < 0.04) { let bx = x; for (let j = y; j < Math.min(hz, y + 14); j++) { bx += r2() < 0.5 ? 1 : -1; const k = j * W + (bx | 0); if (bx >= 0 && bx < W && cielo[k]) buf[k] = 0xffba39fa; } }
+        }
+      }
+      // ── Lluvia: solo sobre lo que se ve del exterior
+      if (!adentro) {
+        for (const g of gotas) for (let i = 0; i < g.l; i++) {
+          const gx = (g.x - i * 0.35) | 0, gy = (g.y - i) | 0;
+          if (gx < 0 || gx >= W || gy < 0 || gy >= H || (!balcon && !afuera[gy * W + gx])) continue;
+          const c = buf[gy * W + gx];
+          buf[gy * W + gx] = (0xff000000 | ((((c >>> 16) & 255) * 0.5 + 110) << 16) | ((((c >>> 8) & 255) * 0.5 + 90) << 8) | ((c & 255) * 0.5 + 95)) >>> 0;
+        }
+      }
+      // ── Destello del relámpago y fundido entre niveles
+      const f = flash * (adentro ? 0.3 : s.nivel === 'linterna' && !balcon ? 0.45 : 0.65);
+      const claro = 1 - s.fundido;
+      if (f > 0.02 || s.fundido > 0.01) {
+        const ar = 140 * f, ag = 80 * f, ab = 150 * f;
+        for (let i = 0; i < buf.length; i++) {
+          const c = buf[i];
+          buf[i] = (0xff000000 | (Math.min(255, (((c >>> 16) & 255) + ab) * claro) << 16) | (Math.min(255, (((c >>> 8) & 255) + ag) * claro) << 8) | Math.min(255, ((c & 255) + ar) * claro)) >>> 0;
+        }
+      }
+      // ── Mira
+      for (let i = -3; i <= 3; i++) if (Math.abs(i) > 1) { buf[(H / 2) * W + W / 2 + i] = 0xffba39fa; buf[(H / 2 + i) * W + W / 2] = 0xffba39fa; }
+      // ── Minimapa (en el islote)
+      if (s.mapa && s.nivel === 'isla') {
+        const e = 2, ox = W - ANCHO * e - 6, oy = 6;
+        for (let my = 0; my < ALTO; my++) for (let mx = 0; mx < ANCHO; mx++) {
+          const tp = TIPO[my * ANCHO + mx];
+          for (let j = 0; j < e; j++) for (let i = 0; i < e; i++) {
+            const k = (oy + my * e + j) * W + ox + mx * e + i;
+            buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 ? 0xff2a2c4a : 0xff46333a;
+          }
+        }
+        const punto = (x: number, y: number, c: number, r = 1) => {
+          for (let j = -r; j < r; j++) for (let i = -r; i < r; i++) {
+            const px = (ox + x * e + i) | 0, py = (oy + y * e + j) | 0;
+            if (px >= 0 && py >= 0 && px < W && py < H) buf[py * W + px] = c;
+          }
+        };
+        for (const o of OBJETOS) if (o.nivel === 'isla') punto(o.x, o.y, 0xffee864f);
+        punto(s.x, s.y, 0xffffffff, 2);
+        for (let i = 1; i < 5; i++) punto(s.x + Math.cos(s.ang) * i * 0.5, s.y + Math.sin(s.ang) * i * 0.5, 0xffeed3ff);
+      }
+      ctx.putImageData(img, 0, 0);
+      dibujarLetreros(dirX, dirY, planeX, planeY, hz);
+    };
+
+    const ciclo = (ahora: number) => {
+      const dt = Math.min(0.05, (ahora - antes) / 1000);
+      antes = ahora;
+      const girando = document.documentElement.classList.contains('is-staging');
+      if (!girando && !document.hidden) {
+        s.t += dt;
+        s.rayo *= Math.pow(0.04, dt);
+        s.fundido = Math.max(0, s.fundido - dt * 1.6);
+        if (s.t > s.proximoRayo) {
+          s.rayo = 1; s.rayoX = 30 + Math.random() * (W - 60); s.rayoSemilla = (Math.random() * 1e9) | 0;
+          s.proximoRayo = s.t + (Math.random() < 0.25 ? 0.25 : 5 + Math.random() * 8);
+        }
+        for (const g of gotas) { g.y += g.v * dt * 160; g.x += dt * 50; if (g.y > H + 6) { g.y = -6; g.x = Math.random() * (W + 40) - 40; } if (g.x > W) g.x -= W; }
+        if (s.modo === 'jugando') actualizar(dt);
+        dibujar();
+      }
+      raf = requestAnimationFrame(ciclo);
+    };
+    raf = requestAnimationFrame(ciclo);
+    // Solo en desarrollo: acceso al estado para pruebas (window.__faro).
+    if (process.env.NODE_ENV !== 'production') (window as unknown as { __faro: typeof s }).__faro = s;
+    return () => cancelAnimationFrame(raf);
+  }, [avisar, ir, cambiarNivel]);
+
+  // ── Teclado y mouse ──────────────────────────────────────────────
+  const fijarModo = useCallback((m: Modo) => { st.current.modo = m; setModo(m); if (m !== 'jugando') st.current.teclas.clear(); }, []);
+  const pausar = useCallback(() => { fijarModo('pausa'); document.exitPointerLock?.(); }, [fijarModo]);
+  useEffect(() => {
+    const s = st.current;
+    const abajo = (e: KeyboardEvent) => {
+      if (s.modo !== 'jugando' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const a = accionDe(e);
+      if (!a) return;
+      // Se atiende antes que nadie (fase de captura) y no sigue: así ni extensiones ni la búsqueda del navegador se quedan con las letras.
+      e.preventDefault(); e.stopPropagation();
+      if (a === 'usar') { if (!e.repeat) s.aviso?.accion(); return; }
+      if (a === 'mapa') { if (!e.repeat) { s.mapa = !s.mapa; setMapa(s.mapa); } return; }
+      if (a === 'pausa') { pausar(); return; }
+      s.teclas.add(a);
+    };
+    const arriba = (e: KeyboardEvent) => { const a = accionDe(e); if (a) s.teclas.delete(a); };
+    const mouse = (e: MouseEvent) => {
+      if (s.modo !== 'jugando' || document.pointerLockElement !== canvas.current) return;
+      s.giroMouse += e.movementX * 0.0028;
+      s.pitchMouse -= e.movementY * 0.45;
+    };
+    const bloqueo = () => { if (!document.pointerLockElement && s.modo === 'jugando' && !tactilRef.current) pausar(); };
+    const fuera = () => s.teclas.clear();
+    window.addEventListener('keydown', abajo, true); window.addEventListener('keyup', arriba, true);
+    window.addEventListener('mousemove', mouse); window.addEventListener('blur', fuera);
+    document.addEventListener('pointerlockchange', bloqueo);
+    return () => {
+      window.removeEventListener('keydown', abajo, true); window.removeEventListener('keyup', arriba, true);
+      window.removeEventListener('mousemove', mouse); window.removeEventListener('blur', fuera);
+      document.removeEventListener('pointerlockchange', bloqueo);
+      if (document.pointerLockElement) document.exitPointerLock();
+    };
+  }, [pausar]);
+
+  /** Entra a pantalla completa (si se puede) y después bloquea el mouse para mirar. */
+  const entrar = async (completa = true) => {
+    const primera = st.current.modo === 'inicio';
+    fijarModo('jugando');
+    if (completa && !document.fullscreenElement && wrap.current?.requestFullscreen) {
+      await wrap.current.requestFullscreen({ navigationUI: 'hide' }).catch(() => { /* el navegador no lo permite: se queda en la página */ });
+    } else wrap.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (!tactil) canvas.current?.requestPointerLock?.()?.catch?.(() => { /* sin pointer lock: se usa el teclado */ });
+    if (primera) avisar('» Estás en la linterna del faro. Usa los objetos para recorrer el sitio, o baja por la escotilla.', 5000);
+  };
+  const cerrarTerminal = useCallback(() => {
+    setTerminal(null);
+    st.current.modo = 'jugando'; setModo('jugando');
+    if (!tactilRef.current) canvas.current?.requestPointerLock?.()?.catch?.(() => {});
+    canvas.current?.focus();
+  }, []);
+  // La página dentro de la terminal puede pedir cerrarse (p. ej. un enlace a /3d), y Esc la cierra.
+  useEffect(() => {
+    if (!terminal) return;
+    const msg = (e: MessageEvent) => { if (e.origin === window.location.origin && e.data?.tipo === 'u3d-cerrar') cerrarTerminal(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); cerrarTerminal(); } };
+    window.addEventListener('message', msg); window.addEventListener('keydown', tecla);
+    return () => { window.removeEventListener('message', msg); window.removeEventListener('keydown', tecla); };
+  }, [terminal, cerrarTerminal]);
+  const marco = useRef<HTMLIFrameElement>(null);
+  const [rutaTerminal, setRutaTerminal] = useState('');
+  // Next cambia de página sin recargar el iframe: se revisa la ruta mientras la terminal está abierta.
+  useEffect(() => {
+    if (!terminal) { setRutaTerminal(''); return; }
+    const id = window.setInterval(() => { try { const r = marco.current?.contentWindow?.location.pathname; if (r && r !== 'blank') setRutaTerminal(r); } catch { /* ignore */ } }, 400);
+    return () => window.clearInterval(id);
+  }, [terminal]);
+
+  const pantallaCompleta = async () => {
+    if (document.fullscreenElement) { await document.exitFullscreen().catch(() => {}); return; }
+    await wrap.current?.requestFullscreen?.({ navigationUI: 'hide' }).catch(() => {});
+    if (st.current.modo === 'jugando' && !tactil) canvas.current?.requestPointerLock?.()?.catch?.(() => {});
+  };
+  const [completa, setCompleta] = useState(false);
+  useEffect(() => {
+    const f = () => setCompleta(document.fullscreenElement === wrap.current);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  }, []);
+
+  // ── Controles táctiles ───────────────────────────────────────────
+  const toques = useRef(new Map<number, { tipo: 'palanca' | 'giro'; x0: number; y0: number; x: number; y: number }>());
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (st.current.modo !== 'jugando') return;
+    const r = wrap.current!.getBoundingClientRect();
+    for (const t of Array.from(e.changedTouches)) {
+      if ((t.target as HTMLElement).closest('button')) continue;
+      toques.current.set(t.identifier, { tipo: t.clientX - r.left < r.width / 2 ? 'palanca' : 'giro', x0: t.clientX, y0: t.clientY, x: t.clientX, y: t.clientY });
+    }
+  };
+  const onTouchMove = (e: React.TouchEvent) => {
+    const s = st.current;
+    for (const t of Array.from(e.changedTouches)) {
+      const k = toques.current.get(t.identifier);
+      if (!k) continue;
+      if (k.tipo === 'palanca') {
+        s.palanca.x = Math.max(-1, Math.min(1, (t.clientX - k.x0) / 50));
+        s.palanca.y = Math.max(-1, Math.min(1, (t.clientY - k.y0) / 50));
+      } else { s.giroTactil += (t.clientX - k.x) * 0.006; s.pitchTactil -= (t.clientY - k.y) * 0.5; k.x = t.clientX; k.y = t.clientY; }
+    }
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    for (const t of Array.from(e.changedTouches)) {
+      if (toques.current.get(t.identifier)?.tipo === 'palanca') st.current.palanca = { x: 0, y: 0 };
+      toques.current.delete(t.identifier);
+    }
+  };
+
+  return (
+    <div className="u3d" ref={wrap} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      <canvas ref={canvas} width={W} height={H} className="u3d-lienzo" role="img"
+        aria-label="Undefined 3D World: la linterna de un faro en medio del océano durante una tormenta, en primera persona. Abajo hay una lista con los mismos destinos."
+        onClick={() => modo === 'jugando' && !tactil && canvas.current?.requestPointerLock?.()} />
+
+      {aviso && modo === 'jugando' && (
+        <button type="button" className="u3d-aviso" onClick={aviso.accion}>[{tactil ? 'TOCA' : 'E'}] {aviso.etiqueta}</button>
+      )}
+      {toast && <p className="u3d-toast" role="status">{toast}</p>}
+
+      <div className="u3d-hud" aria-live="polite">
+        <span className="u3d-hud-yo">
+          {yo ? <PixelAvatar avatar={yo.av} usuario={yo.u} size={30} round={false} /> : <span className="u3d-hud-anon">?</span>}
+          <span>{yo ? `@${yo.u}` : 'Visitante'}</span>
+        </span>
+        <span className="u3d-hud-celda"><small>Lugar</small>{zona}</span>
+        <span className="u3d-hud-botones">
+          <button type="button" onClick={() => { st.current.mapa = !st.current.mapa; setMapa(st.current.mapa); }} aria-pressed={mapa}>Mapa</button>
+          <button type="button" onClick={pantallaCompleta} aria-pressed={completa}>{completa ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>
+          {modo === 'jugando' && <button type="button" onClick={pausar}>Pausa</button>}
+        </span>
+      </div>
+
+      {tactil && modo === 'jugando' && <div className="u3d-tactil" aria-hidden="true"><span>Mover</span><span>Mirar ↔↕</span></div>}
+
+      {terminal && (
+        <div className="u3d-terminal" role="dialog" aria-modal="true" aria-label={`Terminal: ${terminal.titulo}`}>
+          <div className="u3d-terminal-barra">
+            <span className="u3d-terminal-id">Terminal</span>
+            <span className="u3d-terminal-titulo">{terminal.titulo}</span>
+            <span className="u3d-terminal-ruta">{rutaTerminal || terminal.href}</span>
+            <button type="button" onClick={() => marco.current?.contentWindow?.history.back()} aria-label="Atrás">← Atrás</button>
+            <button type="button" onClick={() => salirA(rutaTerminal || terminal.href)}>Abrir en la página ↗</button>
+            <button type="button" className="u3d-terminal-cerrar" onClick={cerrarTerminal}>Cerrar [Esc]</button>
+          </div>
+          <iframe
+            ref={marco}
+            src={terminal.href}
+            title={terminal.titulo}
+            className="u3d-terminal-pagina"
+            onLoad={() => {
+              try {
+                const w = marco.current?.contentWindow;
+                if (!w) return;
+                setRutaTerminal(w.location.pathname);
+                // Esc dentro de la página también cierra la terminal.
+                w.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrarTerminal(); });
+              } catch { /* otra procedencia: no se puede leer */ }
+            }}
+          />
+        </div>
+      )}
+
+      {(modo === 'inicio' || modo === 'pausa') && (
+        <div className="u3d-portada">
+          <p className="u3d-titulo">El faro</p>
+          <p className="u3d-sub">{modo === 'pausa' ? '» Pausa' : '» Una linterna encendida en medio del océano, en plena tormenta. Entra y mira por los vidrios.'}</p>
+          <div className="u3d-entrar">
+            <button type="button" className="btn btn--accent btn--lg" onClick={() => entrar(true)}>{modo === 'pausa' ? 'Continuar' : 'Entrar al faro'} · pantalla completa</button>
+            <button type="button" className="btn btn--ghost" onClick={() => entrar(false)}>{modo === 'pausa' ? 'Continuar' : 'Entrar'} en la página</button>
+          </div>
+          <ul className="u3d-controles">
+            {tactil ? (
+              <><li><b>Izquierda</b> arrastra para moverte</li><li><b>Derecha</b> arrastra para mirar</li><li><b>Toca el aviso</b> para usar objetos</li></>
+            ) : (
+              <><li><b>WASD / flechas</b> moverte</li><li><b>Mouse</b> mirar (también arriba y abajo)</li><li><b>E</b> usar</li><li><b>Shift</b> correr</li><li><b>Esc</b> pausa</li></>
+            )}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}

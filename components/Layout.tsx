@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { SECTIONS } from '@/lib/sections';
-import { Glyph, LogoMark } from './Brand';
+import { Glyph } from './Brand';
 import { SectionLink } from './SectionLink';
 
 export function Footer({ ciudad }: { ciudad?: string }) {
@@ -13,24 +13,53 @@ export function Footer({ ciudad }: { ciudad?: string }) {
   );
 }
 
-/** Estructura común de las páginas de sección: volver, número, título, bajada y pictograma. */
-export function PageShell({ index, bajada, ciudad, children }: { index: number; bajada?: string | null; ciudad?: string; children: ReactNode }) {
-  const s = SECTIONS[index];
+type Head = { num: string; title: string; bg: string; glyph?: (typeof SECTIONS)[number]['glyph'] };
+type Tecla = { href: string; label: string };
+
+/**
+ * Cada página es un "panel" de terminal: barra rayada con su número, cuerpo con título y bajada,
+ * y abajo las teclas de función (PF7 anterior · PF3 inicio · PF8 siguiente).
+ * Las secciones del carrusel pasan `index` (las teclas se calculan solas);
+ * las páginas fuera de él (cuentas, HackMeThon) pasan `head` y, si quieren, `back`/`next`.
+ */
+export function PageShell({ index, head, back, next, estado, bajada, ciudad, children }: {
+  index?: number; head?: Head; back?: Tecla; next?: Tecla; estado?: string; bajada?: ReactNode; ciudad?: string; children: ReactNode;
+}) {
+  const s: Head = head ?? SECTIONS[index ?? 0];
+  const N = SECTIONS.length;
+  const enCarrusel = index !== undefined && !head;
+  // Teclas PF: la sección anterior/siguiente con página propia (se saltan las que son enlaces externos).
+  const vecina = (paso: 1 | -1) => {
+    let i = index!;
+    do { i = ((i + paso - 1 + (N - 1)) % (N - 1)) + 1; } while (SECTIONS[i].externo && i !== index);
+    return { href: SECTIONS[i].path, label: SECTIONS[i].title };
+  };
+  const prev = back ?? (enCarrusel ? vecina(-1) : { href: '/', label: 'Inicio' });
+  const sig = next ?? (enCarrusel ? vecina(1) : undefined);
   return (
-    <div className="page" style={{ background: s.bg }}>
-      <header className="page-header">
-        <SectionLink href="/" className="btn btn--ghost">← Volver al inicio</SectionLink>
-        <SectionLink href="/" className="brand" aria-label="Undefined, inicio"><LogoMark size={30} /><span>Undefined</span></SectionLink>
-      </header>
-      <div className="page-hero">
-        <div className="page-hero-title">
-          <span className="mono muted">{s.num}</span>
-          <h1>{s.title}</h1>
+    <div className="page" style={{ '--page-bg': s.bg } as CSSProperties}>
+      <section className="panel" aria-labelledby="titulo-pagina">
+        <div className="panel-bar">
+          <span className="panel-id">Panel {s.num}</span>
+          <span className="panel-name">{s.title}</span>
+          {estado && <span className="panel-stat">{estado}</span>}
         </div>
-        {bajada ? <p className="page-hero-lede">{bajada}</p> : null}
-        {s.glyph ? <Glyph name={s.glyph} size={72} color="#FFFFFF" className="page-hero-glyph" /> : null}
-      </div>
-      <main className="page-main">{children}</main>
+        <div className="panel-body">
+          <div className="page-hero">
+            <div className="page-hero-title">
+              <h1 id="titulo-pagina">{s.title}</h1>
+              {bajada ? <p className="page-hero-lede">{bajada}</p> : null}
+            </div>
+            {s.glyph ? <Glyph name={s.glyph} size={84} className="page-hero-glyph" /> : null}
+          </div>
+          <main className="page-main">{children}</main>
+        </div>
+        <nav className="panel-keys" aria-label="Navegación del panel">
+          <SectionLink href={prev.href}>PF7=<span>{prev.label}</span></SectionLink>
+          <SectionLink href="/">PF3=<span>Inicio</span></SectionLink>
+          {sig ? <SectionLink href={sig.href}>PF8=<span>{sig.label}</span></SectionLink> : <span className="panel-key-off">PF8=—</span>}
+        </nav>
+      </section>
       <Footer ciudad={ciudad} />
     </div>
   );

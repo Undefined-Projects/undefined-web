@@ -22,7 +22,7 @@ export default config({
   ui: {
     brand: { name: 'Undefined' },
     navigation: {
-      Contenido: ['noticias', 'eventos', 'proyectos', 'comunicados'],
+      Contenido: ['noticias', 'proyectos', 'comunicados'],
       Comunidad: ['equipo', 'aliados'],
       Textos: ['sitio', 'nosotros', 'mision', 'paginas'],
     },
@@ -44,26 +44,6 @@ export default config({
         destacada: fields.checkbox({ label: 'Nota destacada', description: 'Aparece grande al inicio de Noticias' }),
         enlaceExterno: fields.url({ label: 'Enlace a la nota original (opcional)' }),
         contenido: fields.markdoc({ label: 'Contenido' }),
-      },
-    }),
-    eventos: collection({
-      label: 'Eventos',
-      slugField: 'nombre',
-      path: 'content/eventos/*',
-      columns: ['nombre', 'fecha'],
-      schema: {
-        nombre: fields.slug({ name: { label: 'Nombre del evento' } }),
-        fecha: fields.date({ label: 'Fecha', validation: { isRequired: true } }),
-        hora: fields.text({ label: 'Hora', description: 'Ej. 18:00 h' }),
-        lugar: fields.text({ label: 'Lugar' }),
-        formato: fields.text({ label: 'Formato', description: 'Ej. Meetup, Taller, Hackathon' }),
-        descripcion: fields.text({ label: 'Descripción breve', multiline: true }),
-        registro: fields.url({ label: 'Enlace de registro' }),
-        imagen: img('eventos'),
-        destacado: fields.checkbox({
-          label: 'Mostrar en el carrusel de inicio',
-          description: 'Solo se muestran los próximos (fecha futura)',
-        }),
       },
     }),
     proyectos: collection({

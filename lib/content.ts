@@ -4,7 +4,6 @@ import keystaticConfig from '@/keystatic.config';
 
 export const reader = createReader(process.cwd(), keystaticConfig);
 
-const today = () => new Date().toISOString().slice(0, 10);
 
 export async function getSitio() {
   const s = await reader.singletons.sitio.read();
@@ -23,14 +22,6 @@ export async function getNoticias() {
   return all
     .map(({ slug, entry }) => ({ slug, ...entry }))
     .sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? ''));
-}
-
-export async function getEventos() {
-  const all = (await reader.collections.eventos.all()).map(({ slug, entry }) => ({ slug, ...entry }));
-  const t = today();
-  const proximos = all.filter((e) => (e.fecha ?? '') >= t).sort((a, b) => (a.fecha ?? '').localeCompare(b.fecha ?? ''));
-  const pasados = all.filter((e) => (e.fecha ?? '') < t).sort((a, b) => (b.fecha ?? '').localeCompare(a.fecha ?? ''));
-  return { proximos, pasados };
 }
 
 export async function getProyectos() {

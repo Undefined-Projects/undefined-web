@@ -5,7 +5,8 @@ Sitio de **undfinedclub.org** hecho con **Next.js 15** (React 19, TypeScript) y 
 - Inicio con malla de fichas (se abren al pasar el cursor en escritorio y al tocarlas en el celular) y carrusel automático de destacados.
 - Transición 3D entre secciones: un carrusel de páginas en escritorio y un giro de cubo en el celular. Se desactiva sola si el visitante tiene activado "reducir movimiento".
 - 8 secciones con su propia página, más páginas de detalle para cada noticia y cada proyecto.
-- Totalmente responsivo, con fuentes alojadas en el propio sitio y formularios de contacto y boletín.
+- Estilo terminal CRT (el mismo lenguaje de undefinedclub.org/hackmethon): fósforo magenta, rotulación pixel (Silkscreen), IBM Plex Mono/Sans, paneles de mainframe con teclas PF, barra de menú y barra de estado. Los tokens de color están al inicio de `app/globals.css`.
+- Totalmente responsivo, con fuentes servidas desde el propio sitio (next/font) y formularios de contacto y boletín.
 
 Todo el contenido actual son **marcadores entre corchetes** (`[Titular de la noticia]`, `[Lugar]`…). Se reemplazan desde el panel.
 
@@ -27,10 +28,11 @@ En local, lo que guardes en el panel se escribe directamente en la carpeta `cont
 
 ## 2. Editar el contenido (panel /keystatic)
 
+> Los **eventos** (HackMeThon, concursos y talleres) ya no se editan aquí: se crean y administran en **/admin** (ver *Cuentas y eventos*).
+
 | En el panel | Dónde aparece |
 |---|---|
 | **Noticias** | Página Noticias, ficha 06 y página de cada nota. Marca una como *destacada* para que salga en grande. |
-| **Eventos** | Página Eventos, ficha 05 y carrusel de inicio (activa *Mostrar en el carrusel*). Los eventos pasan solos a "pasados" cuando llega su fecha. |
 | **Proyectos** | Nuestro trabajo, ficha 04 y página de cada proyecto. *Caso destacado* lo muestra en grande. |
 | **Comunicados** | Lista con PDF descargable en Noticias. |
 | **Equipo / Aliados** | Sus páginas y las fichas 07 y 08. Usa *Orden* para acomodarlos. |
@@ -38,6 +40,45 @@ En local, lo que guardes en el panel se escribe directamente en la carpeta `cont
 | **Quiénes somos / Misión y visión / Textos de las secciones** | Textos de esas páginas, valores, cifras de impacto, formatos de evento, etc. |
 
 Las fotos se suben desde el panel y se guardan en `public/images/`. Mientras una entrada no tenga foto, se muestra un degradado de marcador.
+
+## Cuentas y eventos (Supabase)
+
+Login, registro, eventos (HackMeThon, concursos y talleres), equipos, resultados y constancias viven en **Supabase** (Postgres + Auth + Storage). Noticias, proyectos y textos siguen en Keystatic.
+
+**En local** (necesitas Docker y la [CLI de Supabase](https://supabase.com/docs/guides/cli)):
+
+```bash
+supabase start          # levanta la base en los puertos 553xx (API: http://127.0.0.1:55321, Studio: http://127.0.0.1:55323)
+npm run dev
+npm run admin -- <usuario|correo>   # da permisos de organizador a una cuenta ya registrada
+supabase db reset       # borra todo y recarga supabase/seed.sql (datos de muestra)
+npm run demo            # datos de prueba: ~30 cuentas @demo.local, organiza@demo.local (organizador), un taller y un concurso finalizados (`npm run demo -- --borrar` los quita)
+npm run fotos -- <slug> <carpeta>  # sube una carpeta de fotos a la galería del resumen (las ajusta a tamaño web)
+npm run db:types        # regenera lib/supabase/types.ts después de cambiar el esquema
+```
+
+Copia las llaves que imprime `supabase start` a `.env.local` (ver `.env.example`).
+
+| Página | Qué hace |
+|---|---|
+| `/registro`, `/entrar`, `/cuenta` | Cuenta, datos personales (privados), perfil público, editor de avatar 16×16 e historial |
+| `/eventos` | Próximos y pasados de todos los tipos (sale de la base de datos) |
+| `/hackmethon` | **Página pública de registro** de la edición vigente (expediente completo + registro), las ediciones y la tabla histórica |
+| `/eventos/<slug>` | Antes: info e inscripción (los HackMeThon mandan a /hackmethon). **Después (estado Finalizado): resumen** con cifras, podio, crónica, galería y resultados |
+| `/hackers/<usuario>` | Perfil público con sus ediciones y lugares |
+| `/comunidad` | Mundo 2D: cada persona es una bolita con su @usuario; las líneas unen a quienes hicieron equipo. Cada quien decide si aparece desde su cuenta |
+| `/admin` | Organizadores: crear eventos, abrir/cerrar inscripciones, imagen, fases y avances, puntos, asistencia y CSV de participantes |
+| `/constancias/<folio>` · `/verificar/<folio>` | Constancia PDF (solo quien asistió) y su verificación pública |
+
+**Datos personales** (nombre completo, nacimiento, CURP, CP, teléfono, correo, género, ocupación y datos escolares) viven en una tabla aparte que solo ven la persona y los organizadores; son obligatorios para inscribirse. Falta redactar el aviso de privacidad real en `/privacidad`.
+
+**Avatares:** pixel art de 16×16 con una paleta fija de 15 colores + transparente (`lib/avatar.ts`). Se guardan como 256 caracteres hex en `perfiles.avatar`; no cambies el orden de la paleta o los avatares guardados cambiarán de color.
+
+**Contenido de un evento:** la columna `eventos.contenido` (JSON) guarda historia, sistemas, puestos, quirófano, protocolo, preguntas, responsiva y el `resumen` posterior. Se edita en /admin; ejemplo completo en `supabase/contenido/hackmethon-2.json`. Las fotos del resumen se suben en /admin (galería).
+
+**Tipos de evento:** cada evento tiene `tipo` (hackmethon · concurso · taller), `modalidad` (equipos · individual) y `calificacion` (fases + tiempo · puntos · solo asistencia). Al crear uno en /admin se proponen valores según el tipo y se pueden cambiar. Los puntos del ranking global y por serie se ajustan en `lib/puntos.ts`.
+
+**Reglas del HackMeThon:** equipos de 3 a 5; una persona, un equipo por edición. Gana quien complete más fases; en empate, quien llegó antes a su última fase (tiempo desde el arranque). Las horas se capturan en hora de Chihuahua. El esquema y las reglas de seguridad están en `supabase/migrations/`.
 
 ## 3. Publicarlo (Vercel, gratis)
 

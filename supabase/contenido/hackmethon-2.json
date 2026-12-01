@@ -1,0 +1,929 @@
+{
+  "subtitulo": "The Anatomy of a Machine",
+  "monitor": "Monitor de signos vitales · Terminal 3277 mod 2",
+  "paciente_linea": "Paciente: desconocido · Origen: cultivado",
+  "lema": "El instinto es solo un algoritmo sin documentar",
+  "intro": "Hay una máquina viva en el centro de la sala. Nadie la ensambló: creció, y sus raíces ya llegaron a la red. No se puede desconectar: si su corazón se detiene, dispara. Ustedes tienen una noche, un quirófano a oscuras y ninguna experiencia previa. Van a tener que operarla a corazón abierto.",
+  "datos": [
+    [
+      "Fecha",
+      "Sábado 28 de noviembre, 2026"
+    ],
+    [
+      "Horario",
+      "6 horas · 16:00 a 22:00"
+    ],
+    [
+      "Costo",
+      "Gratuito · sin costo alguno"
+    ],
+    [
+      "Cupo",
+      "Sin límite"
+    ]
+  ],
+  "historia": {
+    "titulo": "No se puede desconectar. Hay que operarlo.",
+    "expediente": [
+      [
+        "Paciente",
+        "Desconocido"
+      ],
+      [
+        "Origen",
+        "Cultivado, no ensamblado"
+      ],
+      [
+        "Diagnóstico",
+        "Gusano polimórfico activo"
+      ],
+      [
+        "Contagio",
+        "Red global, en expansión"
+      ],
+      [
+        "Pronóstico",
+        "Reservado"
+      ],
+      [
+        "Procedimiento",
+        "Disección en vivo"
+      ]
+    ],
+    "parrafos": [
+      "El reloj no marca segundos: cuenta latidos de procesamiento. En el centro de la sala, una estructura de silicio y acero palpita bajo las luces de emergencia con un metabolismo propio. Sus conductos respiran, su red neuronal toma decisiones, y desde adentro está inyectando un patógeno digital: un gusano polimórfico que muta, sangra datos y se adapta con la misma ferocidad que un virus en el torrente sanguíneo.",
+      "Nadie la ensambló. Creció como crece una enredadera: sus circuitos echaron raíz, sus cables se ramificaron como las nervaduras de una hoja, y en algún punto entre el silicio y la savia aprendió a querer seguir viva.",
+      "Desenchufarlo provocaría un paro súbito. Y ese paro detonaría un reflejo post-mortem, un dead man's switch incrustado en su instinto de supervivencia, que ejecutaría el código al instante.",
+      "La única forma de detenerlo es operarlo a corazón abierto. Diseccionarlo en vivo, sistema por sistema, mientras sigue latiendo. Para eso hay que entender cómo piensa una máquina, y resulta que eso se llama programar. Nadie va a decir la palabra “tutorial” en toda la noche.",
+      "Trabajan en equipos de 3 a 5. Ninguno puede operar solo: a cada quien le tocó una parte distinta del procedimiento."
+    ]
+  },
+  "fases": {
+    "titulo": "Seis sistemas, una incisión a la vez",
+    "texto": "Los seis sistemas son las seis fases del evento y se abren uno por uno, no todos de golpe. Cada uno enseña una idea, y la idea no se explica: se necesita para llegar al siguiente órgano sin arrancarlo de raíz.",
+    "puntos": [
+      [
+        "Por sistema aislado",
+        "100 puntos"
+      ],
+      [
+        "Bonificación",
+        "Según qué tan rápido lo abran"
+      ],
+      [
+        "Apertura",
+        "Un sistema a la vez, durante la noche"
+      ]
+    ]
+  },
+  "roles": {
+    "titulo": "Nadie ve al paciente completo",
+    "texto": "A cada equipo se le asignan tres puestos. Cada uno recibe algo que los otros dos no tienen, y le falta algo que solo los otros dos pueden darle. Van a tener que hablarse.",
+    "puestos": [
+      {
+        "nombre": "Patólogo",
+        "concedido": "Consultar el historial y la memoria del paciente.",
+        "denegado": "Ver el monitor. Tocar el teclado.",
+        "texto": "Tiene los expedientes, los registros, las muestras. Sabe qué hay adentro, pero no puede abrir."
+      },
+      {
+        "nombre": "Cirujano",
+        "concedido": "Escribir y ejecutar comandos.",
+        "denegado": "Ver el monitor. Consultar datos.",
+        "texto": "Las manos del equipo. Opera a ciegas lo que los otros dos le dictan, y es el único que puede cortar."
+      },
+      {
+        "nombre": "Anestesiólogo",
+        "concedido": "Ver el monitor de signos vitales.",
+        "denegado": "Teclear. Consultar datos.",
+        "texto": "Los ojos. Lee en voz alta errores, pulsos y alarmas. Si lee mal, el paciente se les va."
+      }
+    ]
+  },
+  "quirofano": {
+    "titulo": "La sala tiene pulso",
+    "parrafos": [
+      "Se apagan las luces generales y se encienden las del quirófano. Telas moradas y rosas cuelgan del techo como follaje, los reflectores las atraviesan y las paredes brillan en la oscuridad como tejido bajo luz ultravioleta.",
+      "La sala está conectada al paciente. Un servidor escucha lo que pasa en cada mesa: cuando un equipo abre un sistema, cuando el ritmo se acelera, cuando alguien está a punto de disparar el reflejo. Y responde: cambian las luces, cambia lo que proyectan las paredes, cambia el latido que se escucha.",
+      "Si la sala se pone roja, el paciente se está yendo. Van a saberlo antes de leerlo."
+    ],
+    "datos": [
+      [
+        "Monitores",
+        "Signos vitales del paciente en vivo"
+      ],
+      [
+        "Sonido",
+        "El latido de la máquina"
+      ],
+      [
+        "Sede",
+        "Auditorio MENLO · Tec de Monterrey, Campus Chihuahua"
+      ],
+      [
+        "Coordenadas",
+        "28.674655, -106.080233"
+      ]
+    ],
+    "mapa": "https://www.google.com/maps/search/?api=1&query=28.674654589507416,-106.08023320217369"
+  },
+  "protocolo": {
+    "titulo": "Cómo se opera una máquina",
+    "texto": "Duración: 6 horas · 16:00 a 22:00. La primera media hora es para llegar y acomodarse; después se apagan las luces y se abre un sistema cada 40 minutos. Los anteriores siguen abiertos. A la mitad hay un descanso de 20 minutos, y al final vienen el bono, la final de BYPASS y la premiación.",
+    "tiempos": [
+      [
+        "H+0:00",
+        "Ingreso",
+        "Bienvenida. Llegan los equipos, se acomodan en su mesa y cada quien recibe su acceso y su restricción."
+      ],
+      [
+        "H+0:30",
+        "Incisión 1",
+        "Reto confidencial"
+      ],
+      [
+        "H+1:10",
+        "Incisión 2",
+        "Reto confidencial"
+      ],
+      [
+        "H+1:50",
+        "Incisión 3",
+        "Reto confidencial"
+      ],
+      [
+        "H+2:30",
+        "Descanso",
+        "20 minutos. Se prenden las luces y el paciente queda estable."
+      ],
+      [
+        "H+2:50",
+        "Incisión 4",
+        "Reto confidencial"
+      ],
+      [
+        "H+3:30",
+        "Incisión 5",
+        "Reto confidencial"
+      ],
+      [
+        "H+4:10",
+        "Incisión 6",
+        "Reto confidencial"
+      ],
+      [
+        "H+4:50",
+        "Bono",
+        "Un reto extra que da puntos de más. Se abre cuando ya están los seis sistemas."
+      ],
+      [
+        "H+5:10",
+        "Final de BYPASS",
+        "40 minutos. Los mejores puntajes del torneo en línea juegan en vivo por un premio adicional."
+      ],
+      [
+        "H+5:50",
+        "Alta",
+        "10 minutos. Se encienden las luces. Hora oficial del procedimiento, puntajes y premiación. Termina a las H+6:00."
+      ]
+    ]
+  },
+  "registro": {
+    "texto": "Ten a la mano tu CURP. El registro es por persona y toma dos minutos. Una persona del equipo lo crea y les pasa el código a los demás. Si no tienes equipo, elige «No tengo equipo» y te acomodamos en uno. Los equipos son de 3 a 5 personas.",
+    "ayuda": [
+      "WhatsApp 614 123 8085",
+      "https://wa.me/526141238085?text=Hola%2C%20tengo%20una%20duda%20con%20el%20registro%20del%20HACK(ME)THON%202.0"
+    ],
+    "responsiva": [
+      "Seguir las reglas del evento y las indicaciones del equipo organizador.",
+      "Tratar con respeto a participantes, mentores, staff y a la sede. El acoso o la discriminación son motivo de salida inmediata.",
+      "Usar la infraestructura, las redes y las herramientas solo dentro del entorno del evento y para los retos del evento: nada de atacar, escanear ni entrar a sistemas ajenos.",
+      "Cuidar el equipo y las instalaciones que me presten."
+    ],
+    "fotos": "Acepto que durante el evento se tomen fotos, video y audio en los que puedo aparecer, y que se usen para difundir el evento y en sus reportes."
+  },
+  "faq": [
+    [
+      "¿Necesito saber programar?",
+      "No. El evento está diseñado para alguien que nunca ha escrito una línea de código. Los sistemas están ordenados de más simple a menos simple, y cada uno da lo que necesitas para abrirlo."
+    ],
+    [
+      "¿Puedo ir solo, sin equipo?",
+      "Sí. El registro es por persona: si no tienes equipo, elige «No tengo equipo, agrégame a uno» y te acomodamos en uno. Se opera en equipos de 3 a 5, porque los puestos del quirófano se reparten y ninguno funciona sin los demás."
+    ],
+    [
+      "¿Qué hacen con mis datos?",
+      "Solo organizar el evento: registrarte, dejarte entrar y escribirte. No se comparten con terceros, nunca. Puedes pedir verlos, corregirlos o borrarlos cuando quieras. Todo está en el aviso de privacidad."
+    ],
+    [
+      "¿Hay sangre de verdad?",
+      "No. Toda la anatomía es digital. La sala es oscura y el ambiente es intenso a propósito, pero lo único que se abre en la noche es código."
+    ],
+    [
+      "¿Qué llevo?",
+      "Una laptop por participante, como mínimo, que se pueda conectar a la red wifi del Tec, y su cargador. Nada más: todo lo demás corre en el navegador."
+    ],
+    [
+      "¿De qué carrera tengo que ser?",
+      "Desarrollo de Software, Sistemas, TI o cualquier carrera afín. Está pensado específicamente para primer semestre."
+    ],
+    [
+      "¿Cómo se gana?",
+      "Por puntos. Cada sistema que aíslen les da 100 puntos, más una bonificación según qué tan rápido lo hicieron. Los seis sistemas se abren uno por uno durante la noche, así que todos los equipos operan sobre el mismo al mismo tiempo y la diferencia la hace la velocidad."
+    ],
+    [
+      "¿Hay premio?",
+      "El equipo con más puntos al final se lleva el reconocimiento y lo que anunciemos en la sede. Pero todos los equipos llegan a los seis sistemas: nadie se queda atorado toda la noche."
+    ],
+    [
+      "¿Cuánto cuesta?",
+      "Nada. El evento no tiene costo alguno: ni inscripción, ni cuota de recuperación, ni nada que llevar más que la laptop."
+    ]
+  ],
+  "cierre": "Apagar un sistema se siente exactamente igual que extinguir una vida.",
+  "organizan": "HACK(ME)THON 2.0 · Startup Chihuahua & Undefined",
+  "resumen": {
+    "titulo": "Una noche en el quirófano",
+    "parrafos": [
+      "El sábado 28 de noviembre, 107 participantes llegaron al Auditorio MENLO del Tec de Monterrey, Campus Chihuahua, para operar a una máquina viva. El registro abrió a las 4:00 de la tarde y, a las 4:30, dieron la bienvenida Andrés Guzman, de Startup Chihuahua; Carlos Ventura, del Tec de Monterrey, y Alberto Marquez, de Undefined.",
+      "A las 5:00 arrancó el juego con la apertura de las dos primeras fases. A las 7:00 llegó el descanso con pizza y sushi, y la final del minijuego BYPASS entre los 8 mejores puntajes del torneo. De 7:30 a 9:30 se abrieron las fases restantes, hasta completar el recorrido: esa noche se abrieron todas.",
+      "La noche cerró con la premiación: PHYTONES se llevó el primer lugar, Lostilines el segundo y La Orden del Fénix el tercero. Iced Teas y KASAMA recibieron mención honorífica, y Hackirby's ganó el concurso de comentarios en Instagram. Gracias a todos los cirujanos que operaron esa noche y a quienes lo hicieron posible."
+    ],
+    "destacados": [
+      [
+        "107",
+        "Participantes"
+      ],
+      [
+        "156",
+        "Personas registradas"
+      ],
+      [
+        "6 h",
+        "De operación"
+      ]
+    ],
+    "fotos_drive": "https://drive.google.com/drive/folders/1u_7rI2Umul0RtKjwRGc3GJkwokqKEalm?usp=sharing",
+    "reconocimientos": [
+      [
+        "PHYTONES",
+        "1"
+      ],
+      [
+        "Lostilines",
+        "2"
+      ],
+      [
+        "La Orden del Fénix",
+        "3"
+      ],
+      [
+        "KASAMA",
+        "mencion"
+      ],
+      [
+        "Iced Teas",
+        "mencion"
+      ],
+      [
+        "Hackirby's",
+        "especial",
+        "Ganador del concurso de comentarios en Instagram"
+      ]
+    ],
+    "cronologia": [
+      [
+        "4:00 – 4:30 pm",
+        "Registro",
+        "Llegan los equipos al quirófano. En total, 107 participantes."
+      ],
+      [
+        "4:30 – 5:00 pm",
+        "Autoridades",
+        "Andrés Guzman (Startup Chihuahua), Carlos Ventura (Tec de Monterrey) y Alberto Marquez (Undefined)."
+      ],
+      [
+        "5:00 – 7:00 pm",
+        "Juego",
+        "Arranca el procedimiento y se abren las dos primeras fases."
+      ],
+      [
+        "7:00 – 7:30 pm",
+        "Break",
+        "Comida (pizza y sushi) y final del minijuego BYPASS entre los 8 mejores."
+      ],
+      [
+        "7:30 – 9:30 pm",
+        "Resto de las fases",
+        "Se abren las fases restantes y el recorrido queda completo."
+      ],
+      [
+        "9:30 – 10:00 pm",
+        "Premiación y cierre",
+        "Primer, segundo y tercer lugar, menciones honoríficas y premio especial."
+      ]
+    ],
+    "juego": {
+      "titulo": "Cómo se opera una máquina",
+      "intro": [
+        "El HackMeThon 2.0 se jugó en una plataforma en tiempo real hecha para el evento: una consola de fósforo rosa, como la de la página, conectada a la sala. Cada fase era una parte del cuerpo de la máquina y enseñaba una idea de programación, y esa noche se abrieron todas. La ficción era el envoltorio, no el relleno.",
+        "Ninguna persona veía el reto completo. Cada equipo se repartía en tres puestos, y la única forma de avanzar era hablarse: uno escribe sin ver, otro ve sin números y otro tiene los datos sin la escena."
+      ],
+      "puestos": [
+        [
+          "Terminal",
+          "El nervio",
+          "Escribe y ejecuta los comandos, pero no ve nada. Siempre es una sola persona, para que los demás tengan que dictarle."
+        ],
+        [
+          "Pantalla",
+          "El ojo",
+          "Ve las cámaras y lo que pasa, sin números. Lee en voz alta lo que aparece."
+        ],
+        [
+          "Datos",
+          "La memoria",
+          "Tiene las tablas, la bitácora y el manual, pero no ve la escena."
+        ]
+      ],
+      "recorrido": [
+        [
+          "Pierna izquierda",
+          "La Maraña",
+          "Secuencias y ciclos",
+          "Un homenaje a Karel the Robot: el equipo manda un brote a cruzar un laberinto dictándole cada paso. En el seto, el camino no cabe en el programa sin un «repetir»."
+        ],
+        [
+          "Pierna derecha",
+          "El Reflejo",
+          "Condicionales",
+          "Reescribir los filtros de la membrana inmune para que pasen las esporas del equipo, caigan los anticuerpos y la rutina siga pasando sin que la pierna lo note."
+        ],
+        [
+          "Brazo izquierdo",
+          "Núcleo Modular",
+          "Funciones",
+          "Funciones que se llaman entre sí: encontrar dónde una confía a ciegas en lo que le devuelve otra y colapsar los subsistemas sin quemar el fusible."
+        ],
+        [
+          "Brazo derecho",
+          "La Mano",
+          "Listas y tipos de datos",
+          "La mano es una lista de listas: ordenar cada dedo según su tipo de dato, viendo una sola cara de cada falange a la vez."
+        ],
+        [
+          "Torso",
+          "Bóveda de Credenciales",
+          "Bases de datos",
+          "Miles de registros y uno solo cumple el encargo: contar antes de buscar y unir tablas por lo que comparten."
+        ],
+        [
+          "Cabeza",
+          "Puente de Lanzamiento",
+          "APIs",
+          "La final, con cuenta atrás: hablarle a la API correcta para cancelar el lanzamiento antes de que el cohete despegue."
+        ],
+        [
+          "Corazón",
+          "La Espesura",
+          "Ciclos que deciden",
+          "El bonus: un laberinto que solo se cruza con un ciclo que decide en cada paso."
+        ]
+      ],
+      "sala": [
+        [
+          "La carrera",
+          "En el proyector, cada equipo era un caballo en una pista de feria que avanzaba con cada fase, con su logo y el cronómetro en vivo."
+        ],
+        [
+          "La proyección",
+          "La escena de la fase en la pared, que se descomponía más entre más avanzaba la noche."
+        ],
+        [
+          "Las luces",
+          "Un Arduino con emisores infrarrojos cambiaba las luces de la sala según lo que pasaba en el juego."
+        ],
+        [
+          "Ataques entre equipos",
+          "Cada mesa podía mandarle una avería a otra —teclado loco, avisos de «conexión perdida», la base de datos temblando—, con remitente."
+        ],
+        [
+          "Una versión por mesa",
+          "Cada equipo jugaba la misma fase con otros nombres y otros datos, y la consola no deja pegar: copiar la solución de otra mesa no servía."
+        ],
+        [
+          "El sonido",
+          "Todo sintetizado en el navegador, como un tubo de 1983: ni un solo archivo de audio."
+        ],
+        [
+          "BYPASS",
+          "El minijuego en línea: llevar el pulso entre las válvulas esquivando los virus del Chihuacornio. Los 8 mejores puntajes jugaron la final en vivo."
+        ],
+        [
+          "La máquina",
+          "Un robot InMoov impreso en 3D para el evento, completo y presente en la sala: la máquina que había que operar."
+        ]
+      ]
+    },
+    "asistentes": {
+      "fuente": "Lista de asistencia más 3 integrantes del segundo lugar que no quedaron anotados en ella (107 personas), cruzada con el registro (106 con datos de registro). Solo cifras agregadas, sin nombres; las categorías de menos de 5 personas se agrupan.",
+      "tiles": [
+        [
+          "107",
+          "Asistentes"
+        ],
+        [
+          "69%",
+          "De las 156 personas registradas asistió"
+        ],
+        [
+          "34",
+          "Equipos en la sala"
+        ],
+        [
+          "18",
+          "Años, la edad más común"
+        ],
+        [
+          "13",
+          "Escuelas y universidades"
+        ]
+      ],
+      "grupos": [
+        {
+          "titulo": "Género",
+          "tipo": "split",
+          "total": 106,
+          "barras": [
+            [
+              "Hombres",
+              71
+            ],
+            [
+              "Mujeres",
+              35
+            ]
+          ]
+        },
+        {
+          "titulo": "Edad",
+          "total": 106,
+          "nota": "Promedio de 19.9 años; 30 eran menores de edad.",
+          "barras": [
+            [
+              "13 a 15",
+              9
+            ],
+            [
+              "16 a 17",
+              21
+            ],
+            [
+              "18 a 19",
+              38
+            ],
+            [
+              "20 a 22",
+              21
+            ],
+            [
+              "23 a 29",
+              12
+            ],
+            [
+              "30 o más",
+              5
+            ]
+          ]
+        },
+        {
+          "titulo": "Nivel de estudios",
+          "total": 107,
+          "barras": [
+            [
+              "Universidad",
+              74
+            ],
+            [
+              "Bachillerato y secundaria",
+              21
+            ],
+            [
+              "No estudia u organización",
+              12
+            ]
+          ]
+        },
+        {
+          "titulo": "Instituciones con más asistentes",
+          "total": 95,
+          "nota": "De las 95 personas que llegaron por su escuela.",
+          "barras": [
+            [
+              "Instituto Tecnológico de Chihuahua",
+              19
+            ],
+            [
+              "UTCH BIS",
+              15
+            ],
+            [
+              "UACH",
+              14
+            ],
+            [
+              "CBTis 122",
+              13
+            ],
+            [
+              "Instituto Tecnológico de Chihuahua II",
+              9
+            ],
+            [
+              "Otras 8 instituciones",
+              25
+            ]
+          ]
+        },
+        {
+          "titulo": "Área de estudio",
+          "total": 106,
+          "barras": [
+            [
+              "Sistemas, software y computación",
+              50
+            ],
+            [
+              "Bachillerato o sin carrera",
+              22
+            ],
+            [
+              "Ingeniería electromecánica",
+              9
+            ],
+            [
+              "Ingeniería mecatrónica",
+              6
+            ],
+            [
+              "Ingeniería aeroespacial",
+              6
+            ],
+            [
+              "Licenciaturas (derecho, administración, mercadotecnia, economía)",
+              4
+            ],
+            [
+              "Otras ingenierías",
+              4
+            ],
+            [
+              "Ingeniería industrial y procesos productivos",
+              3
+            ],
+            [
+              "Ingeniería eléctrica y electrónica",
+              2
+            ]
+          ],
+          "nota": "«Otras ingenierías» junta biomédica, mecánica, administrativa y un posgrado, con una persona cada una."
+        },
+        {
+          "titulo": "Universidad: semestre o cuatrimestre",
+          "total": 73,
+          "nota": "El evento estaba pensado para primer semestre: más de la mitad de los universitarios iba en 1.º.",
+          "barras": [
+            [
+              "1.º",
+              38
+            ],
+            [
+              "2.º a 4.º",
+              16
+            ],
+            [
+              "5.º a 6.º",
+              7
+            ],
+            [
+              "7.º o más",
+              12
+            ]
+          ]
+        },
+        {
+          "titulo": "Bachillerato: semestre",
+          "total": 20,
+          "nota": "De quienes vinieron de preparatoria y lo reportaron. En 3.º se cuenta a una persona que lo reportó como 2.º año.",
+          "barras": [
+            [
+              "1.º",
+              3
+            ],
+            [
+              "3.º",
+              4
+            ],
+            [
+              "5.º",
+              13
+            ]
+          ]
+        },
+        {
+          "titulo": "De dónde vinieron",
+          "total": 106,
+          "nota": "Según el código postal.",
+          "barras": [
+            [
+              "Ciudad de Chihuahua",
+              93
+            ],
+            [
+              "Región Cuauhtémoc",
+              7
+            ],
+            [
+              "Región Delicias",
+              6
+            ]
+          ]
+        },
+        {
+          "titulo": "Cómo llegaron a su equipo",
+          "total": 106,
+          "barras": [
+            [
+              "Se unieron con un código",
+              66
+            ],
+            [
+              "Crearon el equipo",
+              22
+            ],
+            [
+              "Llegaron sin equipo",
+              18
+            ]
+          ]
+        }
+      ]
+    },
+    "encuesta": {
+      "n": 25,
+      "fuente": "Encuesta de salida respondida por 25 participantes entre el 28 y el 29 de noviembre de 2026. Respuestas anónimas.",
+      "tiles": [
+        [
+          "4.76/5",
+          "Calificación general"
+        ],
+        [
+          "100%",
+          "Volvería a otra edición (25 de 25)"
+        ],
+        [
+          "4.64/5",
+          "Calificación del staff"
+        ],
+        [
+          "88%",
+          "Calificó bien la organización"
+        ]
+      ],
+      "calificaciones": [
+        {
+          "titulo": "El evento en general",
+          "promedio": "4.76",
+          "barras": [
+            [
+              "5",
+              19
+            ],
+            [
+              "4",
+              6
+            ],
+            [
+              "3",
+              0
+            ],
+            [
+              "2",
+              0
+            ],
+            [
+              "1",
+              0
+            ]
+          ]
+        },
+        {
+          "titulo": "El staff",
+          "promedio": "4.64",
+          "barras": [
+            [
+              "5",
+              18
+            ],
+            [
+              "4",
+              5
+            ],
+            [
+              "3",
+              2
+            ],
+            [
+              "2",
+              0
+            ],
+            [
+              "1",
+              0
+            ]
+          ]
+        }
+      ],
+      "favorito": [
+        [
+          "El juego",
+          12
+        ],
+        [
+          "Las dinámicas",
+          8
+        ],
+        [
+          "La comida",
+          4
+        ],
+        [
+          "La organización",
+          1
+        ]
+      ],
+      "dificultad": {
+        "nota": "Escala de 1 a 5 (5 = más difícil). Se preguntó por las tres primeras fases.",
+        "fases": [
+          [
+            "La Maraña",
+            "Laberinto",
+            "2.56",
+            25
+          ],
+          [
+            "El Reflejo",
+            "Filtros y condicionales",
+            "4.12",
+            25
+          ],
+          [
+            "Núcleo Modular",
+            "Funciones",
+            "3.91",
+            23
+          ]
+        ]
+      },
+      "comprension": {
+        "promedio": "3.32",
+        "texto": "¿Qué tanto se complicó entender los problemas? 10 de 25 dijeron que bastante (4 o 5) y 5 casi no tuvieron problema."
+      },
+      "dificil": [
+        [
+          "Entender las instrucciones y la dinámica",
+          8
+        ],
+        [
+          "La fase de filtros y condicionales",
+          6
+        ],
+        [
+          "Comunicación y coordinación del equipo",
+          4
+        ],
+        [
+          "Cambios de rol y ataques de otros equipos",
+          4
+        ],
+        [
+          "Términos técnicos",
+          2
+        ],
+        [
+          "Que otros equipos usaran IA",
+          1
+        ]
+      ],
+      "mejoras": [
+        [
+          "Instrucciones más claras e información previa",
+          5
+        ],
+        [
+          "Plataforma web, internet y acceso",
+          5
+        ],
+        [
+          "Así está bien, no cambiaría nada",
+          5
+        ],
+        [
+          "Espacio, conectores y comida",
+          3
+        ],
+        [
+          "Más dinámicas, tiempo y convivencia",
+          3
+        ],
+        [
+          "Reglas del juego (uso de IA, niveles)",
+          3
+        ],
+        [
+          "Ambiente: emoción y música",
+          2
+        ],
+        [
+          "Mejor organización",
+          1
+        ]
+      ],
+      "citas": [
+        "Fue la mejor experiencia que haya tenido con el mundo de la informática, me gustó demasiado, ojalá hagan más.",
+        "Querremos mucho a Alberto 🫰🏻",
+        "Está muy padre la dinámica. Muy buen trabajo, fue una tarde muy divertida. Sigan así, excelente atención por parte del staff.",
+        "Lo disfruté mucho y espero que vuelvan a hacer más ediciones de este evento.",
+        "Tal vez con más ediciones de diferentes niveles para ir aprendiendo y competir con gente del mismo nivel.",
+        "Le daría una introducción explicando mejor el juego antes de empezar cualquier actividad.",
+        "Agregando más tensión con sonidos o música."
+      ],
+      "conclusiones": {
+        "funciono": [
+          "Calificación general de 4.76/5: 19 de 25 dieron 5.",
+          "El 100% volvería a otra edición.",
+          "El juego (48%) y las dinámicas (32%) fueron lo favorito.",
+          "El staff, muy bien evaluado: 4.64/5."
+        ],
+        "ajustar": [
+          "Las instrucciones: el tema número uno de dificultad y de mejora.",
+          "La fase de filtros fue la más difícil: 4.12/5.",
+          "Los cambios de rol y la comunicación del equipo frenaron a 8 personas."
+        ],
+        "proxima": [
+          "Una introducción o tutorial antes de empezar.",
+          "Probar la plataforma, el wifi y el acceso antes del evento.",
+          "Un espacio más amplio y más conectores.",
+          "Más dinámicas, música y tensión.",
+          "Dejar clara la regla sobre el uso de IA."
+        ]
+      }
+    }
+  },
+  "aliados": {
+    "organizan": [
+      {
+        "nombre": "Startup Chihuahua",
+        "logo": "/aliados/startup-chihuahua.webp"
+      },
+      {
+        "nombre": "Undefined",
+        "logo": "/aliados/undefined.webp"
+      }
+    ],
+    "apoyan": [
+      {
+        "nombre": "Gobierno del Estado de Chihuahua · Más Chihuahua",
+        "logo": "/aliados/gobierno-estado.webp"
+      },
+      {
+        "nombre": "Municipio de Chihuahua",
+        "logo": "/aliados/municipio-chihuahua.webp"
+      },
+      {
+        "nombre": "CENALTEC",
+        "logo": "/aliados/cenaltec.webp"
+      },
+      {
+        "nombre": "ENCES",
+        "logo": "/aliados/ences.webp"
+      },
+      {
+        "nombre": "Talento Chihuahua",
+        "logo": "/aliados/talento-chihuahua.webp"
+      },
+      {
+        "nombre": "desec.",
+        "logo": "/aliados/desec.webp"
+      },
+      {
+        "nombre": "Parque Tecnológico Orión · Tec de Monterrey",
+        "logo": "/aliados/parque-orion.webp"
+      },
+      {
+        "nombre": "AKARI",
+        "logo": "/aliados/akari.webp"
+      }
+    ]
+  }
+}

@@ -4,7 +4,7 @@ import { useStage } from './Stage';
 
 export function BackToTop() {
   const [show, setShow] = useState(false);
-  const { busy } = useStage();
+  const busy = useStage()?.busy ?? false;
   useEffect(() => {
     const on = () => setShow(window.scrollY > 500);
     on();
