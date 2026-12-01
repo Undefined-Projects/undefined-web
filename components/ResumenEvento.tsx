@@ -31,6 +31,7 @@ export function ResumenEvento({ ev, c, fases, tabla, fotos, asistentes }: {
   const notaDe = new Map((c?.resumen?.reconocimientos ?? []).map(([n, , nota]) => [n.toLowerCase(), nota]));
   const especiales = tabla.filter((t) => distDe(t) === 'especial');
   const lugarDe = (t: FilaTabla) => Number(distDe(t)) || 0;
+  const premioDe = (clave: string) => Object.entries(r?.premios ?? {}).find(([k]) => k.toLowerCase() === clave.toLowerCase())?.[1];
   const completadas = tabla.reduce((n, t) => n + (t.fases ?? 0), 0);
   const competencia = ev.calificacion !== 'asistencia';
   const r = c?.resumen;
@@ -78,12 +79,8 @@ export function ResumenEvento({ ev, c, fases, tabla, fotos, asistentes }: {
                 <LogoEquipo logo={t.logo} nombre={t.nombre ?? ''} size={64} />
                 <strong>{t.nombre}</strong>
                 {hayResultados && <span className="mono">{ev.calificacion === 'fases_tiempo' ? `${t.fases}/${fases.length} sistemas · ${duracion(t.tiempo)}` : `${t.puntos} pts`}</span>}
-{(() => {
-                  const nombres = Object.entries(r?.integrantes ?? {}).find(([k]) => k.toLowerCase() === (t.nombre ?? '').toLowerCase())?.[1];
-                  return nombres?.length
-                    ? <ul className="podio-nombres">{nombres.map((n) => <li key={n}>{n}</li>)}</ul>
-                    : <span className="mono muted">{t.integrantes} integrantes</span>;
-                })()}
+                <span className="mono muted">{t.integrantes} integrantes</span>
+                {premioDe(String(lugarDe(t))) && <span className="podio-premio">◆ {premioDe(String(lugarDe(t)))}</span>}
                 {ev.modalidad === 'equipos' && (
                   <span className="podio-miembros">
                     {t.miembros.map((m) => m.perfil
@@ -107,9 +104,15 @@ export function ResumenEvento({ ev, c, fases, tabla, fotos, asistentes }: {
               <ul>{especiales.map((t) => (
                 <li key={t.equipo_id}>
                   <LogoEquipo logo={t.logo} nombre={t.nombre ?? ''} size={44} />
-                  <span><strong>{t.nombre}</strong>{notaDe.get((t.nombre ?? '').toLowerCase()) && <small>{notaDe.get((t.nombre ?? '').toLowerCase())}</small>}</span>
+                  <span><strong>{t.nombre}</strong>{notaDe.get((t.nombre ?? '').toLowerCase()) && <small>{notaDe.get((t.nombre ?? '').toLowerCase())}</small>}{premioDe(t.nombre ?? '') && <small className="premio-linea">Premio: {premioDe(t.nombre ?? '')}</small>}</span>
                 </li>
-              ))}</ul>
+              ))}
+              {premioDe('bypass') && (
+                <li>
+                  <span className="bypass-icono" aria-hidden="true">♥</span>
+                  <span><strong>Final de BYPASS</strong><small>Los 8 mejores del minijuego, en vivo</small><small className="premio-linea">Premio: {premioDe('bypass')}</small></span>
+                </li>
+              )}</ul>
             </div>
           )}
         </>

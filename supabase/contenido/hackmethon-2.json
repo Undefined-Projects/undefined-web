@@ -247,7 +247,7 @@
     "parrafos": [
       "El sábado 28 de noviembre, 107 participantes llegaron al Auditorio MENLO del Tec de Monterrey, Campus Chihuahua, para operar a una máquina viva. El registro abrió a las 4:00 de la tarde y, a las 4:30, dieron la bienvenida Andrés Guzman, de Startup Chihuahua; Carlos Ventura, del Tec de Monterrey, y Alberto Marquez, de Undefined.",
       "A las 5:00 arrancó el juego con la apertura de las dos primeras fases. A las 7:00 llegó el descanso con pizza y sushi, y la final del minijuego BYPASS entre los 8 mejores puntajes del torneo. De 7:30 a 9:30 se abrieron las fases restantes, hasta completar el recorrido: esa noche se abrieron todas.",
-      "La noche cerró con la premiación: PHYTONES se llevó el primer lugar, Lostilines el segundo y La Orden del Fénix el tercero. Iced Teas y KASAMA recibieron mención honorífica, y Hackirby's ganó el concurso de comentarios en Instagram. Gracias a todos los cirujanos que operaron esa noche y a quienes lo hicieron posible."
+      "La noche cerró con la premiación: PHYTONES se llevó el primer lugar ($3,000 pesos y entradas al AIM), Lostilines el segundo ($2,000 pesos y entradas al AIM) y La Orden del Fénix el tercero ($1,000 pesos). Iced Teas y KASAMA recibieron mención honorífica, y Hackirby's ganó el concurso de comentarios en Instagram. Tanto ese concurso como la final de BYPASS se llevaron un Chihuacornio dorado. Gracias a todos los cirujanos que operaron esa noche y a quienes lo hicieron posible."
     ],
     "destacados": [
       [
@@ -878,6 +878,13 @@
           "Dejar clara la regla sobre el uso de IA."
         ]
       }
+    },
+    "premios": {
+      "1": "$3,000 pesos y entradas al AIM",
+      "2": "$2,000 pesos y entradas al AIM",
+      "3": "$1,000 pesos",
+      "Hackirby's": "Un Chihuacornio dorado",
+      "bypass": "Un Chihuacornio dorado"
     }
   },
   "aliados": {

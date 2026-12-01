@@ -33,6 +33,8 @@ export type ContenidoEvento = {
   resumen?: { titulo?: string; parrafos?: string[]; destacados?: Par[]; video?: string; /** Carpeta con todas las fotos (botón "Ver en Google Drive"). */ fotos_drive?: string;
     /** Cómo fue la noche: [horario, título, descripción]. */
     cronologia?: [string, string, string][];
+    /** Premios: "1" | "2" | "3" por lugar, el nombre de un equipo para premios especiales, y "bypass" para la final del minijuego. */
+    premios?: Record<string, string>;
     /** Nombres de los integrantes de equipos premiados, para el podio: { "Equipo": ["Nombre", …] }. */
     integrantes?: Record<string, string[]>;
     /** El juego: intro, puestos [nombre, apodo, qué hace], recorrido [parte, fase, concepto, descripción], la sala [título, texto]. */
