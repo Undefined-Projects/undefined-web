@@ -25,8 +25,10 @@ import {
   ANCHO_PUERTA, MURO, PARCELAS, PILARES, PUERTA_BALCON, levantarCasas, caminable, caminableLinterna, enBalcon, polar, zonaEn, type Nivel, type Objeto,
 } from '@/lib/mundo3d/mapa';
 
-const W = 320;
-const H = 200;
+/** Resolución lógica del mundo (la de pixel art); en modo nítido se dibuja a E veces esto. */
+const W0 = 320;
+const H0 = 200;
+const CLAVE_NITIDO = 'u3d-nitido';
 const FOV = 0.66;
 const TORMENTA = [30, 24, 50];
 const OSCURO = [10, 7, 12];
@@ -53,6 +55,16 @@ const FARO_PIEZAS: [number, number, number, number, 'torre' | 'balcon' | 'barand
   [0.3, 0.0, 16.65, 17.05, 'remate'],
 ];
 const FARO_R_MAX = 4.4;
+const FARO_TOPE = Math.max(...FARO_PIEZAS.map((p) => p[3]));
+/** Seno por tabla (el mar lo pide varias veces por pixel). */
+const SEN = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i * Math.PI * 2) / 4096));
+const sen = (v: number) => SEN[((v * 651.8986469044033) | 0) & 4095];
+/** Bruma precalculada para una distancia: [q, r, g, b] (lo que queda del color y lo que se suma del fondo). */
+const bruma = (d: number, dentro: boolean, o: Float64Array) => {
+  const f = Math.min(1, d / (dentro ? 9 : 17)), k = f * f, n = dentro ? OSCURO : TORMENTA;
+  o[0] = 1 - k; o[1] = n[0] * k; o[2] = n[1] * k; o[3] = n[2] * k;
+};
+const mezcla = (c: number, o: Float64Array) => (0xff000000 | ((((c >>> 16) & 255) * o[0] + o[3]) << 16) | ((((c >>> 8) & 255) * o[0] + o[2]) << 8) | ((c & 255) * o[0] + o[1])) >>> 0;
 const FARO_LUZ_Z = 14.35; // centro de la linterna (para el halo)
 const FRANJA = 2.15;      // alto de cada franja roja o blanca
 const RGB = (r: number, g: number, b: number) => (0xff000000 | (Math.max(0, Math.min(255, b | 0)) << 16) | (Math.max(0, Math.min(255, g | 0)) << 8) | Math.max(0, Math.min(255, r | 0))) >>> 0;   // cuánto se puede mirar hacia abajo (desde el balcón se ve el islote)
@@ -126,13 +138,20 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
   useEffect(() => { yoRef.current = yo?.u ?? null; }, [yo]);
   const [tactil, setTactil] = useState(false);
   const [mapa, setMapa] = useState(false);
+  // Gráficos nítidos: el mismo mundo dibujado a más resolución (se recuerda en este navegador).
+  // Escala de dibujo: 1 = pixel art (320×200). En nítido se ajusta sola entre 1.5× y 3× según lo que aguante el equipo.
+  const [nitido, setNitido] = useState(false);
+  const [escala, setEscala] = useState(1);
+  useEffect(() => { try { setNitido(localStorage.getItem(CLAVE_NITIDO) === '1'); } catch {} }, []);
+  useEffect(() => { st.current.bajoEscala = false; setEscala(nitido ? 2 : 1); }, [nitido]);
+  const cambiarNitido = useCallback(() => setNitido((v) => { try { localStorage.setItem(CLAVE_NITIDO, v ? '0' : '1'); } catch {} return !v; }), []);
   const tactilRef = useRef(false);
 
   const st = useRef({
     nivel: 'linterna' as Nivel, x: INICIO_LINTERNA.x, y: INICIO_LINTERNA.y, ang: INICIO_LINTERNA.ang, pitch: 0, bob: 0, paso: 0,
     teclas: new Set<string>(), giroMouse: 0, pitchMouse: 0, palanca: { x: 0, y: 0 }, giroTactil: 0, pitchTactil: 0,
     mapa: false, modo: 'inicio' as Modo, aviso: null as Interactivo, zona: '', t: 0,
-    rayo: 0, proximoRayo: 3, rayoX: 160, rayoSemilla: 1, fundido: 0, vioBalcon: false, vioHM: false,
+    rayo: 0, proximoRayo: 3, rayoX: W0 / 2, rayoSemilla: 1, fundido: 0, vioBalcon: false, vioHM: false, msDibujo: 0, bajoEscala: false,
   });
 
   const [terminal, setTerminal] = useState<Terminal | null>(null);
@@ -254,21 +273,26 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
   // ── Motor ────────────────────────────────────────────────────────
   useEffect(() => {
     const cv = canvas.current!;
+    const E = escala, B = Math.round(E); // B: tamaño entero de los detalles que van pixel a pixel (mira, minimapa)
+    // Hasta dónde vale la pena subir: no más pixeles de los que tiene la pantalla, y 2× como máximo en táctil.
+    const tope = E === 1 ? 1 : Math.max(1.5, Math.min(tactilRef.current ? 2 : 3, Math.ceil((cv.clientWidth * (window.devicePixelRatio || 1) * 2) / W0) / 2));
+    const W = Math.round(W0 * E), H = Math.round(H0 * E);
+    if (cv.width !== W) { cv.width = W; cv.height = H; }
     const ctx = cv.getContext('2d')!;
     const lienzoTexto = capa.current!;
     const tctx = lienzoTexto.getContext('2d')!;
     let k = 1; // pixeles reales por pixel del mundo
     // Parte del mundo que de verdad se ve (en celular y pantalla completa se recorta para llenar) y lo que tapa la barra de abajo.
-    const vis = { x0: 0, x1: W, y0: 0, y1: H, abajo: 14 };
+    const vis = { x0: 0, x1: W0, y0: 0, y1: H0, abajo: 14 };
     const ajustarCapa = () => {
       const r = { width: cv.clientWidth, height: cv.clientHeight }; // sin el zoom de la transición entre páginas
-      const esc = Math.max(r.width / W, r.height / H) || 1;
-      vis.x0 = W / 2 - r.width / esc / 2; vis.x1 = W / 2 + r.width / esc / 2;
-      vis.y0 = H / 2 - r.height / esc / 2; vis.y1 = H / 2 + r.height / esc / 2;
+      const esc = Math.max(r.width / W0, r.height / H0) || 1;
+      vis.x0 = W0 / 2 - r.width / esc / 2; vis.x1 = W0 / 2 + r.width / esc / 2;
+      vis.y0 = H0 / 2 - r.height / esc / 2; vis.y1 = H0 / 2 + r.height / esc / 2;
       // La barra de abajo y, encima de ella, el botón de acción ([E] Usar…): la ficha queda arriba de los dos.
       vis.abajo = ((((wrap.current?.querySelector('.u3d-hud') as HTMLElement | null)?.offsetHeight ?? 40) + 40) / esc);
-      const nk = Math.max(1, Math.min(8, Math.round(Math.max(r.width / W, r.height / H) * (window.devicePixelRatio || 1))));
-      if (nk !== k || lienzoTexto.width !== W * nk) { k = nk; lienzoTexto.width = W * nk; lienzoTexto.height = H * nk; }
+      const nk = Math.max(1, Math.min(8, Math.round(Math.max(r.width / W0, r.height / H0) * (window.devicePixelRatio || 1))));
+      if (nk !== k || lienzoTexto.width !== W0 * nk) { k = nk; lienzoTexto.width = W0 * nk; lienzoTexto.height = H0 * nk; }
     };
     ajustarCapa();
     const vigia = new ResizeObserver(ajustarCapa);
@@ -292,10 +316,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     document.fonts?.load(`8px ${fPixel}`).catch(() => {});
     /** Nombre corto de cada objeto (lo que va en su letrero). */
     const nombreDe = (sp: Sprite) => sp.objeto ? (sp.objeto.etiqueta.split(' · ')[1] ?? sp.objeto.etiqueta).replace(' @undefinedcuu', '') : sp.usuario ? `@${sp.usuario}` : '';
-    const gotas = Array.from({ length: 110 }, () => ({ x: azar() * W, y: azar() * H, v: 1.6 + azar() * 1.4, l: 3 + ((azar() * 5) | 0) }));
+    const gotas = Array.from({ length: 110 }, () => ({ x: azar() * W0, y: azar() * H0, v: 1.6 + azar() * 1.4, l: 3 + ((azar() * 5) | 0) }));
     const gotasVidrio = new Uint8Array(4096).map(() => (azar() < 0.018 ? 1 : 0)); // gotas pegadas al vidrio
     let raf = 0;
     let antes = performance.now();
+    let cuadros = 0, sumaMs = 0;
 
     const tipo = (x: number, y: number) => {
       const xi = Math.floor(x), yi = Math.floor(y);
@@ -309,11 +334,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     /** Color del mar en un punto (tres ondas que se cruzan, crestas y espuma en la orilla). */
     const mar = (fx: number, fy: number, t: number, d = 0) => {
       const fino = 1 / (1 + d * 0.12); // de lejos, las ondas finas se promedian (evita bloques)
-      const w = Math.sin(fx * 1.1 + t * 1.1) * (1 - fino) * 1.4 + (Math.sin(fx * 4.3 + t * 2.1) + Math.sin(fy * 3.7 - t * 1.6 + fx * 0.8) + 0.7 * Math.sin((fx - fy) * 6.1 + t * 2.9)) * fino;
+      const w = sen(fx * 1.1 + t * 1.1) * (1 - fino) * 1.4 + (sen(fx * 4.3 + t * 2.1) + sen(fy * 3.7 - t * 1.6 + fx * 0.8) + 0.7 * sen((fx - fy) * 6.1 + t * 2.9)) * fino;
       let r = 18 + w * 6, g = 15 + w * 4, b = 40 + w * 11;
       if (w > 1.5) { const k = Math.min(1, (w - 1.5) / 0.9); r += 55 * k; g += 42 * k; b += 70 * k; }
       const xi = Math.floor(fx), yi = Math.floor(fy);
-      if (xi >= 0 && yi >= 0 && xi < ANCHO && yi < ALTO && ORILLA[yi * ANCHO + xi] && Math.sin(fx * 9 + t * 3) * Math.sin(fy * 9 - t * 2.2) > 0.35) { r = r * 0.4 + 120; g = g * 0.4 + 105; b = b * 0.4 + 150; }
+      if (xi >= 0 && yi >= 0 && xi < ANCHO && yi < ALTO && ORILLA[yi * ANCHO + xi] && sen(fx * 9 + t * 3) * sen(fy * 9 - t * 2.2) > 0.35) { r = r * 0.4 + 120; g = g * 0.4 + 105; b = b * 0.4 + 150; }
       return (0xff000000 | (Math.max(0, b) << 16) | (Math.max(0, g) << 8) | Math.max(0, r)) >>> 0;
     };
     /** El islote visto en un punto del suelo (mar, roca, muelle o el techo del faro). */
@@ -325,11 +350,15 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       const pc = tp === 8 ? PISO_CASA[Math.floor(fy) * ANCHO + Math.floor(fx)] : 0;
       return (pc ? TEX_SUELOS[pc]! : tex.suelos[SUELO_CHAR[tp]])[ty * T + tx];
     };
+    const cieloU = new Int32Array(W);
+    let cieloNubes = NaN, cieloAng = NaN;
     const cieloEn = (x: number, y: number, hz: number, tex: Texturas, nubes: number) => {
       const v = Math.min(CIELO_H - 1, Math.max(0, (((y - hz + H * 0.95) / (H * 0.95)) * CIELO_H) | 0));
-      const a = s.ang + angCol[x];
-      const u = ((((a / (Math.PI * 2)) * CIELO_W + nubes) % CIELO_W) + CIELO_W) % CIELO_W | 0;
-      return tex.cielo[v * CIELO_W + u];
+      if (cieloNubes !== nubes || cieloAng !== s.ang) { // la columna del cielo depende solo de x: una vez por cuadro
+        cieloNubes = nubes; cieloAng = s.ang;
+        for (let i = 0; i < W; i++) cieloU[i] = ((((((s.ang + angCol[i]) / (Math.PI * 2)) * CIELO_W + nubes) % CIELO_W) + CIELO_W) % CIELO_W) | 0;
+      }
+      return tex.cielo[v * CIELO_W + cieloU[x]];
     };
 
     /** El visitante es un círculo; se revisa contra la geometría real (círculos en la linterna, celdas en el islote). */
@@ -503,8 +532,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     };
 
     // ── Islote: piso/mar/cielo y muros por celdas
+    const brA = new Float64Array(4), brD = new Float64Array(4), brM = new Float64Array(4);
     const dibujarIsla = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, tex: Texturas, t: number, nubes: number) => {
       const adentroFaro = tipo(s.x, s.y) === 1;
+      const R = recursos.current!;
+      const suelosTp = SUELO_CHAR.map((c) => tex.suelos[c]); // por tipo de celda (no buscar por letra en cada pixel)
       const rdx0 = dirX - planeX, rdy0 = dirY - planeY, rdx1 = dirX + planeX, rdy1 = dirY + planeY;
       for (let y = 0; y < H; y++) {
         const p = y - hz, fila = y * W;
@@ -512,19 +544,21 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         const d = (0.5 * H) / Math.abs(p);
         const sx = (d * (rdx1 - rdx0)) / W, sy = (d * (rdy1 - rdy0)) / W;
         let fx = s.x + d * rdx0, fy = s.y + d * rdy0;
+        bruma(d, false, brA); bruma(d, true, brD); // la distancia es la misma en toda la fila
         for (let x = 0; x < W; x++, fx += sx, fy += sy) {
-          const tp = tipo(fx, fy);
-          cielo[fila + x] = 0; afuera[fila + x] = tp === 1 ? 0 : 1;
+          const xi = Math.floor(fx), yi = Math.floor(fy), i = fila + x;
+          const tp = xi < 0 || yi < 0 || xi >= ANCHO || yi >= ALTO ? 0 : TIPO[yi * ANCHO + xi];
+          cielo[i] = 0; afuera[i] = tp === 1 ? 0 : 1;
           if (p < 0) {
             if (tp === 1 || tp === 4) {
-              const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
-              buf[fila + x] = niebla(tex.techo[ty * T + tx], d, true); afuera[fila + x] = 0;
-            } else { buf[fila + x] = cieloEn(x, y, hz, tex, nubes); cielo[fila + x] = 1; }
-          } else if (tp === 0 || tp === 4) buf[fila + x] = niebla(mar(fx, fy, t, d), d, false);
+              const tx = ((fx - xi) * T) & 63, ty = ((fy - yi) * T) & 63;
+              buf[i] = mezcla(tex.techo[ty * T + tx], brD); afuera[i] = 0;
+            } else { buf[i] = cieloEn(x, y, hz, tex, nubes); cielo[i] = 1; }
+          } else if (tp === 0 || tp === 4) buf[i] = mezcla(mar(fx, fy, t, d), brA);
           else {
-            const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
-            const pc = tp === 8 ? PISO_CASA[Math.floor(fy) * ANCHO + Math.floor(fx)] : 0;
-            buf[fila + x] = niebla((pc ? TEX_SUELOS[pc]! : tex.suelos[SUELO_CHAR[tp]])[ty * T + tx], d, tp === 1);
+            const tx = ((fx - xi) * T) & 63, ty = ((fy - yi) * T) & 63;
+            const pc = tp === 8 ? PISO_CASA[yi * ANCHO + xi] : 0;
+            buf[i] = mezcla((pc ? TEX_SUELOS[pc]! : suelosTp[tp])[ty * T + tx], tp === 1 ? brD : brA);
           }
         }
       }
@@ -570,6 +604,17 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
           const alta = ch === 'F' || ch === 'V' || ch === 'P'; // la torre del faro (lleva la linterna encendida arriba)
           const pilar = ch === 'H';
           const remate = pilar ? tex.pilarTope[TOPE_PILAR.get(celda) ?? ''] : undefined;
+          // Todo lo que no cambia de un pixel a otro de la columna: la casita y su cara, la textura y la bruma.
+          const cc = ch === 'C' ? R.casas.get(celda) : undefined;
+          const cs = cc?.tex.caras;
+          const cara = cc && cs ? (ld === 1 ? (ry < 0 ? (cc.i === 0 ? cs.fi : cs.fd) : (cc.i === 1 ? cs.ai : cs.ad))
+            : rx > 0 ? (cc.j === 0 ? cs.oi : cs.od) : (cc.j === 1 ? cs.ei : cs.ed)) : undefined;
+          const colCara = Math.min(T - 1, (vista * T) | 0);
+          const ttMuro = ch === 'P' ? tex.paredes.F : ch === 'L' ? R.muro.get(celda) ?? tex.paredes.H : ch === 'A' || ch === 'C' ? tex.paredes.H : tex.paredes[ch];
+          const unaVez = ch === 'L' || ch === 'C'; // muros que se pintan una sola vez a todo lo alto
+          const torre = alta && !adentroFaro; // la torre del faro se ve completa desde lejos: menos bruma y un poco más de luz
+          const fm = torre ? 1.35 : pilar ? 1.2 : 1;
+          bruma(cara ? perp : torre ? perp * 0.45 : pilar ? perp * 0.6 : perp, !cara && !torre && !pilar && interiorMuro, brM);
           for (let y = y0; y <= y1; y++) {
             const u = (base - y) / alto, k = y * W + x;
             let c: number;
@@ -583,26 +628,21 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
               buf[k] = ld === 1 ? mult(c, 0.85) : c; cielo[k] = 0; afuera[k] = 0; continue;
             } else {
               // Casita: el frente (sur) lleva puerta y ventana; atrás y los costados, su propia textura.
-              const cc = ch === 'C' ? recursos.current!.casas.get(celda) : undefined;
-              if (cc) {
+              if (cara) {
                 // Cada mitad de cara, como la ve quien está enfrente (ver lib/mundo3d/casa.ts): el oeste se ve mirando al este y al revés.
-                const cs = cc.tex.caras, cara = ld === 1 ? (ry < 0 ? (cc.i === 0 ? cs.fi : cs.fd) : (cc.i === 1 ? cs.ai : cs.ad))
-                  : rx > 0 ? (cc.j === 0 ? cs.oi : cs.od) : (cc.j === 1 ? cs.ei : cs.ed);
                 const fila = Math.min(cara.th - 1, Math.max(0, ((1 - u / h) * cara.th) | 0));
-                c = cara.tex[fila * T + Math.min(T - 1, (vista * T) | 0)];
+                c = cara.tex[fila * T + colCara];
                 if (c >>> 24 === 0) continue; // techo a dos aguas y huecos del barandal: se ve lo de atrás
                 if (ld === 1) c = mult(c, 0.86);
-                buf[k] = niebla(c, perp, false); cielo[k] = 0; prof[k] = perp;
+                buf[k] = mezcla(c, brM); cielo[k] = 0; prof[k] = perp;
                 continue;
               }
-              const caraCasa = undefined as Uint32Array | undefined;
-              const tt = caraCasa ? caraCasa : (alta && u > 1) || ch === 'P' ? tex.paredes.F : ch === 'L' ? recursos.current!.muro.get(celda) ?? tex.paredes.H : ch === 'A' || ch === 'C' ? tex.paredes.H : tex.paredes[ch];
-              const vv = ch === 'L' || ch === 'C' ? 1 - u / h : 1 - (u % 1); // muros que se pintan una sola vez a todo lo alto
+              const tt = alta && u > 1 ? tex.paredes.F : ttMuro;
+              const vv = unaVez ? 1 - u / h : 1 - (u % 1);
               c = tt[(((vv * T) | 0) & 63) * T + tx];
             }
             if (ld === 1) c = mult(c, 0.74);
-            // La torre del faro se ve completa desde lejos: menos bruma y un poco más de luz.
-            buf[k] = alta && !adentroFaro ? niebla(mult(c, 1.35), perp * 0.45, false) : pilar ? niebla(mult(c, 1.2), perp * 0.6, false) : niebla(c, perp, interiorMuro);
+            buf[k] = mezcla(fm === 1 ? c : mult(c, fm), brM);
             cielo[k] = 0; prof[k] = perp; if (adentroFaro) afuera[k] = 0;
           }
         }
@@ -628,9 +668,9 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
           const tX = inv * (dirY * px - dirX * py), tY = inv * (-planeY * px + planeX * py);
           if (tY < 0.4) continue;
           const sx = (W / 2) * (1 + tX / tY), sy = hz + ((0.5 - z) * H) / tY;
-          const r = Math.min(48, ((0.25 + d * 0.11) * H) / tY);
+          const r = Math.min(48 * E, ((0.25 + d * 0.11) * H) / tY);
           if (sx + r < 0 || sx - r >= W || sy + r < 0 || sy - r >= H) continue;
-          const fuerza = 0.2 * Math.exp(-d / 26) * Math.min(1, 6 / Math.max(1, r)); // los discos grandes (de cerca) suman menos por pixel
+          const fuerza = 0.2 * Math.exp(-d / 26) * Math.min(1, (6 * E) / Math.max(1, r)); // los discos grandes (de cerca) suman menos por pixel
           for (let y = Math.max(0, (sy - r) | 0); y < Math.min(H, sy + r); y++) for (let x = Math.max(0, (sx - r) | 0); x < Math.min(W, sx + r); x++) {
             const k = y * W + x;
             if (prof[k] < tY) continue; // por pixel: un peñasco bajo no tapa un haz que pasa por arriba
@@ -659,7 +699,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         if (c0 - (b * b) / a > FARO_R_MAX * FARO_R_MAX + 0.01 || b > 0 && c0 > FARO_R_MAX * FARO_R_MAX) continue; // el rayo no pasa por el faro
         const ra = Math.sqrt(a);
         let base = Infinity;
-        for (let y = 0; y < H; y++) {
+        // Solo las filas que el faro puede cubrir en esta columna (desde donde el rayo entra a su cilindro).
+        const dc = b * b - a * (c0 - FARO_R_MAX * FARO_R_MAX);
+        const tEntra = c0 <= FARO_R_MAX * FARO_R_MAX || dc <= 0 ? 0.05 : Math.max(0.05, (-b - Math.sqrt(dc)) / a);
+        const yDesde = Math.max(0, Math.floor(hz - ((FARO_TOPE - 0.5) * H) / tEntra) - 1), yHasta = Math.min(H, Math.ceil(hz + (0.5 * H) / tEntra) + 2);
+        for (let y = yDesde; y < yHasta; y++) {
           const m = -(y - hz) / H; // la altura del rayo crece m por cada unidad de distancia
           let mejorT = Infinity, pieza = -1;
           for (let i = 0; i < FARO_PIEZAS.length; i++) {
@@ -735,8 +779,13 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
      */
     const dibujarLetreros = (dirX: number, dirY: number, planeX: number, planeY: number, hz: number) => {
       const R = recursos.current!;
-      // Se dibuja en la capa de texto, con las mismas coordenadas del mundo (320×200) escaladas por k.
+      // Se dibuja en la capa de texto, con las coordenadas lógicas del mundo (320×200) escaladas por k,
+      // aunque la imagen se haya dibujado a E veces eso (modo nítido): zb y pf leen los búferes a su escala.
       const ctx = tctx;
+      const W = W0, H = H0;
+      hz /= E;
+      const zb = (x: number) => zbuf[Math.max(0, Math.min(W0 * E - 1, Math.floor(x * E)))];
+      const pf = (x: number, y: number) => prof[Math.max(0, Math.min(H0 * E - 1, Math.floor(y * E))) * W0 * E + Math.max(0, Math.min(W0 * E - 1, Math.floor(x * E)))];
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, lienzoTexto.width, lienzoTexto.height);
       ctx.setTransform(k, 0, 0, k, 0, 0);
       const inv = 1 / (planeX * dirY - dirX * planeY);
@@ -756,7 +805,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         let tramo = -1;
         const fin = Math.min(W, Math.ceil(px1));
         for (let x = Math.max(0, Math.floor(px0)); x <= fin; x++) {
-          const ve = x < fin && zbuf[x] >= tY && prof[fy * W + x] >= tY - 0.05;
+          const ve = x < fin && zb(x) >= tY && pf(x, fy) >= tY - 0.05;
           if (ve && tramo < 0) tramo = x;
           if (!ve && tramo >= 0) { ctx.rect(tramo, py0, x - tramo, py1 - py0); tramo = -1; }
         }
@@ -784,7 +833,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         if (tY <= 0.3 || tY > lejos) continue;
         const cx = (W / 2) * (1 + tX / tY);
         const col = Math.round(cx);
-        if (col < 0 || col >= W || zbuf[col] < tY) continue; // detrás de una pared o del vidrio
+        if (col < 0 || col >= W || zb(col) < tY) continue; // detrás de una pared o del vidrio
         // Que no lo tape la lámpara (en la linterna): si la lámpara está entre tú y el objeto, se omite.
         if (s.nivel === 'linterna' && !sp.usuario) {
           const lx = CX - s.x, ly = CY - s.y, ll = Math.hypot(lx, ly), dd = Math.hypot(ox, oy);
@@ -848,7 +897,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         const ox = CX - s.x, oy = CY - s.y;
         const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
         const col = Math.round((W / 2) * (1 + tX / tY));
-        if (tY > 0.3 && tY < 5 && col >= 0 && col < W && zbuf[col] >= tY - 1) {
+        if (tY > 0.3 && tY < 5 && col >= 0 && col < W && zb(col) >= tY - 1) {
           const texto = 'SUBIR A LA LINTERNA';
           ctx.font = `8px ${fPixel}`;
           const w = Math.ceil(ctx.measureText(texto).width) + 8, cx = (W / 2) * (1 + tX / tY), y0 = Math.round(hz - (H / tY) * 0.6);
@@ -867,7 +916,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       const t = s.t;
       const dirX = Math.cos(s.ang), dirY = Math.sin(s.ang);
       const planeX = -dirY * FOV, planeY = dirX * FOV;
-      const hz = (H / 2 + s.pitch + s.bob) | 0;
+      const hz = (H / 2 + (s.pitch + s.bob) * E) | 0;
       const nubes = t * 6;
       const haz = t * 0.8; // dirección del haz del faro
 
@@ -953,21 +1002,27 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       // ── Relámpago: rayo zigzagueante en el cielo
       if (flash > 0.3 && !adentro) {
         const r2 = rnd(s.rayoSemilla);
+        // Se traza en pixeles lógicos (320×200) y cada uno se pinta como un bloque de E×E.
+        const punto = (px: number, py: number, c: number) => {
+          const xa = Math.round(px * E), xb = Math.round((px + 1) * E), ya = Math.round(py * E), yb = Math.min(H, Math.round((py + 1) * E));
+          for (let yy = Math.max(0, ya); yy < yb; yy++) for (let xx = Math.max(0, xa); xx < Math.min(W, xb); xx++) {
+            const k = yy * W + xx;
+            if (cielo[k]) buf[k] = c;
+          }
+        };
+        const tope = Math.min(H0, hz / E);
         let x = s.rayoX;
-        for (let y = 0; y < Math.min(H, hz); y++) {
+        for (let y = 0; y < tope; y++) {
           x += (r2() - 0.5) * 3.2;
           const xi = x | 0;
-          for (const [dx, c] of [[0, 0xffffffff], [1, 0xffeed3ff], [-1, 0xffba39fa]] as const) {
-            const k = y * W + xi + dx;
-            if (xi + dx >= 0 && xi + dx < W && cielo[k]) buf[k] = c;
-          }
-          if (r2() < 0.04) { let bx = x; for (let j = y; j < Math.min(hz, y + 14); j++) { bx += r2() < 0.5 ? 1 : -1; const k = j * W + (bx | 0); if (bx >= 0 && bx < W && cielo[k]) buf[k] = 0xffba39fa; } }
+          for (const [dx, c] of [[0, 0xffffffff], [1, 0xffeed3ff], [-1, 0xffba39fa]] as const) punto(xi + dx, y, c);
+          if (r2() < 0.04) { let bx = x; for (let j = y; j < Math.min(tope, y + 14); j++) { bx += r2() < 0.5 ? 1 : -1; punto(bx | 0, j, 0xffba39fa); } }
         }
       }
       // ── Lluvia: solo sobre lo que se ve del exterior
       if (!adentro) {
-        for (const g of gotas) for (let i = 0; i < g.l; i++) {
-          const gx = (g.x - i * 0.35) | 0, gy = (g.y - i) | 0;
+        for (const g of gotas) for (let i = 0; i < g.l * E; i++) for (let w = 0; w < (E + 1) >> 1; w++) {
+          const gx = (g.x * E - i * 0.35 + w) | 0, gy = (g.y * E - i) | 0;
           if (gx < 0 || gx >= W || gy < 0 || gy >= H || (!balcon && !afuera[gy * W + gx])) continue;
           const c = buf[gy * W + gx];
           buf[gy * W + gx] = (0xff000000 | ((((c >>> 16) & 255) * 0.72 + 58) << 16) | ((((c >>> 8) & 255) * 0.72 + 46) << 8) | ((c & 255) * 0.72 + 50)) >>> 0;
@@ -984,10 +1039,10 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         }
       }
       // ── Mira
-      for (let i = -3; i <= 3; i++) if (Math.abs(i) > 1) { buf[(H / 2) * W + W / 2 + i] = 0xffba39fa; buf[(H / 2 + i) * W + W / 2] = 0xffba39fa; }
+      for (let i = -3 * B; i < 4 * B; i++) if (i < -B || i >= 2 * B) for (let j = 0; j < B; j++) { buf[(H / 2 + j) * W + W / 2 + i] = 0xffba39fa; buf[(H / 2 + i) * W + W / 2 + j] = 0xffba39fa; }
       // ── Minimapa (en el islote)
       if (s.mapa && s.nivel === 'isla') {
-        const e = 1, ox = W - ANCHO * e - 6, oy = 6; // 1 pixel por celda: el mapa ya es de 96×64
+        const e = B, ox = W - ANCHO * e - 6 * B, oy = 6 * B; // 1 pixel lógico por celda: el mapa ya es de 96×64
         for (let my = 0; my < ALTO; my++) for (let mx = 0; mx < ANCHO; mx++) {
           const tp = TIPO[my * ANCHO + mx];
           for (let j = 0; j < e; j++) for (let i = 0; i < e; i++) {
@@ -995,7 +1050,8 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
             buf[k] = tp === 4 ? 0xff9b55b0 : tp === 0 ? mult(buf[k], 0.4) : tp === 3 || tp === 6 ? 0xff2a2c4a : tp === 5 ? 0xff5a2a6a : tp === 7 ? 0xff6a3a2a : tp === 8 ? 0xff2e3a1f : 0xff46333a;
           }
         }
-        const punto = (x: number, y: number, c: number, r = 1) => {
+        const punto = (x: number, y: number, c: number, rr = 1) => {
+          const r = rr * B;
           for (let j = -r; j < r; j++) for (let i = -r; i < r; i++) {
             const px = (ox + x * e + i) | 0, py = (oy + y * e + j) | 0;
             if (px >= 0 && py >= 0 && px < W && py < H) buf[py * W + px] = c;
@@ -1018,12 +1074,25 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         s.rayo *= Math.pow(0.04, dt);
         s.fundido = Math.max(0, s.fundido - dt * 1.6);
         if (s.t > s.proximoRayo) {
-          s.rayo = 1; s.rayoX = 30 + Math.random() * (W - 60); s.rayoSemilla = (Math.random() * 1e9) | 0;
+          s.rayo = 1; s.rayoX = 30 + Math.random() * (W0 - 60); s.rayoSemilla = (Math.random() * 1e9) | 0;
           s.proximoRayo = s.t + (Math.random() < 0.25 ? 0.25 : 5 + Math.random() * 8);
         }
-        for (const g of gotas) { g.y += g.v * dt * 160; g.x += dt * 50; if (g.y > H + 6) { g.y = -6; g.x = Math.random() * (W + 40) - 40; } if (g.x > W) g.x -= W; }
+        for (const g of gotas) { g.y += g.v * dt * 160; g.x += dt * 50; if (g.y > H0 + 6) { g.y = -6; g.x = Math.random() * (W0 + 40) - 40; } if (g.x > W0) g.x -= W0; }
         if (s.modo === 'jugando') actualizar(dt);
+        const t0 = performance.now();
         dibujar();
+        const ms = performance.now() - t0;
+        s.msDibujo = s.msDibujo * 0.95 + ms * 0.05;
+        // Resolución dinámica (solo en nítido): cada 60 cuadros, después de calentar, se mide y se baja o sube medio paso.
+        if (E > 1 && ++cuadros > 30) {
+          sumaMs += ms;
+          if (cuadros === 90) {
+            const prom = sumaMs / 60;
+            if (prom > 17 && E > 1.5) { s.bajoEscala = true; setEscala(E - 0.5); }
+            else if (prom < 8 && E < tope && !s.bajoEscala) setEscala(E + 0.5);
+            cuadros = 30; sumaMs = 0;
+          }
+        }
       }
       raf = requestAnimationFrame(ciclo);
     };
@@ -1031,7 +1100,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     // Solo en desarrollo: acceso al estado para pruebas (window.__faro).
     if (process.env.NODE_ENV !== 'production') (window as unknown as { __faro: typeof s }).__faro = s;
     return () => { cancelAnimationFrame(raf); vigia.disconnect(); };
-  }, [avisar, ir, cambiarNivel]);
+  }, [avisar, ir, cambiarNivel, escala]);
 
   // ── Teclado y mouse ──────────────────────────────────────────────
   const fijarModo = useCallback((m: Modo) => { st.current.modo = m; setModo(m); if (m !== 'jugando') st.current.teclas.clear(); }, []);
@@ -1142,11 +1211,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
   };
 
   return (
-    <div className="u3d" ref={wrap} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
-      <canvas ref={canvas} width={W} height={H} className="u3d-lienzo" role="img"
+    <div className={`u3d${nitido ? ' u3d--nitido' : ''}`} ref={wrap} onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onTouchCancel={onTouchEnd}>
+      <canvas ref={canvas} width={W0} height={H0} className="u3d-lienzo" role="img"
         aria-label="Undefined 3D World: la linterna de un faro en medio del océano durante una tormenta, en primera persona. Abajo hay una lista con los mismos destinos."
         onClick={() => modo === 'jugando' && !tactil && canvas.current?.requestPointerLock?.()} />
-      <canvas ref={capa} width={W} height={H} className="u3d-letreros" aria-hidden="true" />
+      <canvas ref={capa} width={W0} height={H0} className="u3d-letreros" aria-hidden="true" />
 
       {aviso && modo === 'jugando' && (
         <button type="button" className="u3d-aviso" onClick={aviso.accion}>[{tactil ? 'TOCA' : 'E'}] {aviso.etiqueta}</button>
@@ -1204,6 +1273,9 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
             <button type="button" className="btn btn--accent btn--lg" onClick={() => entrar(true)}>{modo === 'pausa' ? 'Continuar' : 'Entrar al faro'} · pantalla completa</button>
             <button type="button" className="btn btn--ghost" onClick={() => entrar(false)}>{modo === 'pausa' ? 'Continuar' : 'Entrar'} en la página</button>
           </div>
+          <button type="button" className="u3d-grafico" onClick={cambiarNitido} aria-pressed={nitido}>
+            Gráficos: <b>{nitido ? 'Nítidos' : 'Pixel art'}</b> <span>· cambiar a {nitido ? 'pixel art' : 'nítidos'}</span>
+          </button>
           <ul className="u3d-controles">
             {tactil ? (
               <><li><b>Izquierda</b> arrastra para moverte</li><li><b>Derecha</b> arrastra para mirar</li><li><b>Toca el aviso</b> para usar objetos</li></>

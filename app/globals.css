@@ -899,6 +899,14 @@ a.tabla-eq:hover { background: var(--phos); color: var(--screen); }
   text-shadow: 3px 3px 0 var(--phos), -2px 0 0 rgba(250, 57, 186, 0.6), 2px 0 0 rgba(79, 134, 238, 0.7), 0 0 28px rgba(250, 57, 186, 0.55);
 }
 .u3d-sub { font: 600 14px var(--f-mono); color: var(--blue-hi); }
+.u3d-grafico { margin: 2px 0 0; padding: 6px 12px; border: 1px solid rgba(250, 57, 186, 0.45); background: rgba(10, 7, 12, 0.6); color: var(--phos-soft); font: 12px var(--f-mono); cursor: pointer; }
+.u3d-grafico b { color: var(--phos); font-weight: 700; }
+.u3d-grafico span { opacity: 0.7; }
+.u3d-grafico:hover, .u3d-grafico:focus-visible { border-color: #fa39ba; color: #ffd3ee; }
+/* Gráficos nítidos: la imagen ya viene a más resolución; se escala suave y sin las líneas de CRT. */
+.u3d--nitido .u3d-lienzo { image-rendering: auto; }
+.u3d--nitido:fullscreen::after { display: none; }
+body:has(.u3d--nitido) .crt-lineas, body:has(.u3d--nitido) .crt-barrido { display: none; }
 .u3d-controles { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; font: 13px var(--f-mono); color: var(--phos-soft); }
 .u3d-controles b { color: var(--phos-hi); margin-right: 4px; }
 /* Táctil */
