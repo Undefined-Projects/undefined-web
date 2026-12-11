@@ -35,6 +35,7 @@ export default async function Home() {
   const heroEventos = (destacados.length ? destacados : eventos.proximos.slice(0, 2)).map((e) => ({
     slug: e.slug, nombre: e.nombre, dia: dia(diaLocal(e.inicia_en)), mes: mes(diaLocal(e.inicia_en)),
     hora: e.inicia_en ? hora(e.inicia_en) : null, lugar: e.sede, descripcion: e.descripcion, abiertas: e.estado === 'inscripciones',
+    ilustracion: leerContenido(e.contenido)?.carrusel ?? null,
   }));
   const S = SECTIONS;
   const row = (a: string, b: string, key: string) => (

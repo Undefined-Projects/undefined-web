@@ -13,6 +13,8 @@ export type HeroEvent = {
   lugar?: string | null;
   descripcion?: string | null;
   abiertas?: boolean;
+  /** Ilustración de pixel art de fondo (contenido.carrusel del evento), como la pantalla del resumen. */
+  ilustracion?: string | null;
 };
 
 /** Un evento ya pasado con su resumen (fotos, podio, crónica). */
@@ -43,8 +45,10 @@ export function HeroCarousel({ tagline, comunidad, eventos, resumen, intervalo =
     ...eventos.map((e, i) => ({
       key: e.slug,
       label: `Próximo evento ${i + 1}`,
+      className: e.ilustracion ? 'hero-slide--ilustrado' : undefined,
       node: (
         <>
+          {e.ilustracion && <img className="hero-resumen-fondo hero-resumen-fondo--ilustracion" src={e.ilustracion} alt="" aria-hidden="true" />}
           <div className="hero-top"><span className="chip">Próximo evento</span></div>
           <div className="hero-event">
             <div className="date-block date-block--xl"><span>{e.dia}</span><small className="mono">{e.mes}</small></div>
