@@ -9,4 +9,5 @@ export async function refrescarMundo() {
   if (!user) return;
   revalidatePath('/3d');
   revalidatePath('/cuenta');
+  revalidatePath('/barrio');
 }

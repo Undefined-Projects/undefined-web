@@ -12,7 +12,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  T, CARAS, alturaTecho, buzon, cerca, decoracion, inclinacion, jardin, objetoTecho, texturaAzotea, texturaChimenea, texturaTejas, texturasCasa,
+  T, CARAS, adorno, alturaTecho, buzon, cerca, inclinacion, objetoTecho, posHueco, texturaAzotea, texturaChimenea, texturaSuelo, texturaTejas, texturasCasa,
   type DisenoCasa, type IdCara, type Tex,
 } from '@/lib/mundo3d/casa';
 
@@ -125,8 +125,14 @@ function construir(d: DisenoCasa, usuario: string, avatar: string | null): Escen
 
   // Jardín (mismas posiciones que en el World, relativas a la parcela).
   sprites.push({ tex: buzon(d), x: 0.35, z: 2.55, y: 0, s: 0.55 });
-  const j = jardin(d.jardin); if (j) sprites.push({ tex: j.tex, x: 1.6, z: 2.45, y: 0, s: j.escala });
-  const dc = decoracion(d.decoracion); if (dc) sprites.push({ tex: dc.tex, x: 2.5, z: 2.5, y: 0, s: dc.escala });
+  for (const [k, c, f] of d.objetos) { const a = adorno(k), h = posHueco(c, f); if (a) sprites.push({ tex: a.tex, x: h.x, z: h.y, y: 0, s: a.escala }); }
+  const ts = texturaSuelo(d.suelo);
+  if (ts) { // suelo del jardín: el frente y el pasillo del costado
+    const datos: number[] = [], y = 0.002;
+    quad(datos, [V(0, y, 3), V(3, y, 3), V(3, y, 2), V(0, y, 2)], [[0, 1], [3, 1], [3, 0], [0, 0]], centro, 1);
+    quad(datos, [V(2, y, 2), V(3, y, 2), V(3, y, 0), V(2, y, 0)], [[0, 2], [1, 2], [1, 0], [0, 0]], centro, 1);
+    mallas.push({ tex: ts, tw: T, th: T, repetir: true, datos });
+  }
   if (d.cerca) { // la cerca va fija (no gira con la cámara)
     const datos: number[] = [], ct = cerca(d);
     for (let x = 0; x < 2; x += 0.5) quad(datos, [V(x, 0, 2.95), V(x + 0.5, 0, 2.95), V(x + 0.5, 0.5, 2.95), V(x, 0.5, 2.95)], [[0, 1], [1, 1], [1, 0], [0, 0]], centro, 1);
@@ -180,7 +186,7 @@ void main(){
   if (c.a < 0.5) discard;
   vec3 col = c.rgb * s;
   if (noche > 0.5) {
-    bool foco = c.r > 0.9 && c.g > 0.72 && c.b < 0.85; // ventanas encendidas y foquitos: brillan de noche
+    bool foco = c.a < 0.998; // alfa 254 = pixel que brilla (ventanas encendidas, neón, foquitos; ver LUZ en casa.ts)
     col = foco ? c.rgb * 1.1 : c.rgb * s * vec3(0.36, 0.38, 0.6);
   }
   gl_FragColor = vec4(col, 1.0);

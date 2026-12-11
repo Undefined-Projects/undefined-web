@@ -41,6 +41,11 @@ export default async function Page() {
         <strong>Retos de la semana →</strong>
         <span>Publica acertijos para la comunidad y revisa quién los resolvió.</span>
       </Link>
+      <Link href="/admin/concursos" className="card card--glass value edicion-card">
+        <span className="eyebrow">Comunidad</span>
+        <strong>Concursos del Barrio →</strong>
+        <span>La casa más bonita: fechas, categorías, votos y resultados.</span>
+      </Link>
 
       <VisitasAdmin filas={visitas ?? []} hoy={hoy} />
 

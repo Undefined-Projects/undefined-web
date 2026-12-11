@@ -3,6 +3,7 @@ import { cache } from 'react';
 import { publicClient } from './supabase/public';
 import { lugar } from './eventos';
 import type { IdInsignia } from './insignias';
+import { getLogrosBarrio } from './barrio';
 
 /** Una persona de la comunidad con lo que ha hecho y sus insignias. */
 export type Persona = {
@@ -40,9 +41,10 @@ export const getComunidad = cache(async () => {
   ]);
   const finalizados = (eventos ?? []).filter((e) => e.estado === 'finalizada').map((e) => e.id);
   const abiertos = (eventos ?? []).filter((e) => e.modalidad === 'equipos' && (e.estado === 'inscripciones' || e.estado === 'en_curso'));
-  const [{ data: pos }, buscando] = await Promise.all([
+  const [{ data: pos }, buscando, { logros }] = await Promise.all([
     finalizados.length ? db.from('tabla_posiciones').select('*').in('evento_id', finalizados) : Promise.resolve({ data: [] }),
     Promise.all(abiertos.map((e) => db.rpc('buscan_equipo', { p_evento: e.slug }).then(({ data }) => data ?? []))),
+    getLogrosBarrio(),
   ]);
 
   const evento = new Map((eventos ?? []).map((e) => [e.id, e]));
@@ -91,6 +93,9 @@ export const getComunidad = cache(async () => {
     if (nRetos >= 5) ins.push('mente');
     if (conCasa.has(p.id)) ins.push('vecino');
     if (p.avatar) ins.push('artista');
+    const lb = logros.get(p.id);
+    if (lb?.concursos) ins.push('anfitrion');
+    if (lb?.lugares.includes(1)) ins.push('arquitecto');
     return {
       id: p.id, usuario: p.usuario, nombre: p.nombre, avatar: p.avatar, intereses: p.intereses ?? [], en_mundo: p.en_mundo, creado_en: p.creado_en,
       eventos: a?.eventos ?? 0, podio: a?.podio ?? 0, retos: nRetos, insignias: ins, busca: busca.has(p.usuario),

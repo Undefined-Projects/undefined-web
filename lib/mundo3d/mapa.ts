@@ -39,11 +39,26 @@ export const MURO = { x0: 67, x1: 73, y: 15 };
 /** El Barrio: parcelas de 2×2 para las casitas, con frente al sur (la calle). */
 export const BARRIO = { x: 51, y: 45 };
 const radioBarrio = (a: number) => 12.6 + 0.7 * Math.sin(3 * a + 2.2) + 0.4 * Math.sin(5 * a + 0.9);
+/**
+ * Ampliaciones del Barrio (al sur y al este). Las parcelas originales no se mueven: se calculan con la forma de antes
+ * y las nuevas se numeran después, así cada casita guardada sigue en su lugar.
+ */
+const AMPLIACIONES = [
+  { x: 50, y: 60, r: (a: number) => 10.2 + 0.5 * Math.sin(4 * a + 1.3) },
+  { x: 73, y: 52, r: (a: number) => 11.4 + 0.6 * Math.sin(3 * a + 0.7) + 0.3 * Math.sin(7 * a) },
+];
+/** Distancia "normalizada" al borde del Barrio (< 0 adentro); con `ampliado`, incluye las ampliaciones. */
+function bordeBarrio(x: number, y: number, ampliado: boolean) {
+  const bx = x - BARRIO.x, by = y - BARRIO.y;
+  let m = Math.hypot(bx, by) - radioBarrio(Math.atan2(by, bx));
+  if (ampliado) for (const l of AMPLIACIONES) { const lx = x - l.x, ly = y - l.y; m = Math.min(m, Math.hypot(lx, ly) - l.r(Math.atan2(ly, lx))); }
+  return m;
+}
 export type Parcela = { n: number; x: number; y: number };
 /** Parcelas (se calculan con el mapa): esquina superior izquierda de cada casita. La 0 es la más cercana al puente. */
 export const PARCELAS: Parcela[] = [];
 
-function generar(): string[] {
+function generar(ampliado = true): string[] {
   const filas: string[][] = [];
   for (let y = 0; y < ALTO; y++) {
     const fila: string[] = [];
@@ -61,8 +76,8 @@ function generar(): string[] {
         if (hd < R_PLAZA) c = 'h';
         else if (hd < radioHM(Math.atan2(hy, hx))) c = 'r';
         else {
-          const bx = x + 0.5 - BARRIO.x, by = y + 0.5 - BARRIO.y, bd = Math.hypot(bx, by), rb = radioBarrio(Math.atan2(by, bx));
-          if (bd < rb - 1.2) c = 'b'; else if (bd < rb) c = 'r';
+          const m = bordeBarrio(x + 0.5, y + 0.5, ampliado);
+          if (m < -1.2) c = 'b'; else if (m < 0) c = 'r';
         }
       }
       // Ventanas al este, oeste y norte (en los dos anillos del muro).
@@ -84,14 +99,19 @@ function generar(): string[] {
   for (const y of [BARRIO.y - 2, BARRIO.y - 1]) for (let x = CX + 1; x < BARRIO.x && filas[y][x] !== 'b'; x++) if (filas[y][x] === '~' || filas[y][x] === 'r') filas[y][x] = 'p';
   // Parcelas: casita de 2×2 con un jardín de 1 fila al frente; filas separadas por calles. La calle del puente queda libre.
   const cand: Parcela[] = [];
-  for (let y0 = BARRIO.y - 12; y0 <= BARRIO.y + 10; y0 += 4) for (let x0 = BARRIO.x - 12; x0 <= BARRIO.x + 11; x0 += 3) {
+  for (let y0 = BARRIO.y - 12; y0 <= ALTO - 5; y0 += 4) for (let x0 = BARRIO.x - 12; x0 <= ANCHO - 4; x0 += 3) {
     const celdas: [number, number][] = [];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++) celdas.push([x0 + i, y0 + j]); // casita 2×2, jardín al frente, calle y un pasillo al lado
     if (y0 <= BARRIO.y - 1 && y0 + 3 >= BARRIO.y - 2) continue; // no tapar la calle que llega del puente
     if (celdas.every(([cx, cy]) => filas[cy]?.[cx] === 'b')) cand.push({ n: 0, x: x0, y: y0 });
   }
   cand.sort((a, b) => Math.hypot(a.x - (BARRIO.x - 12), a.y - BARRIO.y) - Math.hypot(b.x - (BARRIO.x - 12), b.y - BARRIO.y));
-  cand.forEach((p, i) => PARCELAS.push({ ...p, n: i }));
+  if (!ampliado) return cand.map((p) => `${p.x},${p.y}`); // solo para saber cuáles eran las parcelas originales
+  // Primero las originales (en su orden de siempre), luego las nuevas, de la más cercana al puente a la más lejana.
+  const originales = generar(false);
+  const ya = new Set(originales);
+  for (const k of originales) { const [x, y] = k.split(',').map(Number); PARCELAS.push({ n: PARCELAS.length, x, y }); }
+  for (const p of cand) if (!ya.has(`${p.x},${p.y}`)) PARCELAS.push({ ...p, n: PARCELAS.length });
   // Pilares de las ediciones.
   for (const { x, y } of Object.values(PILARES)) filas[y][x] = 'H';
   for (const [x, y] of ARCO) filas[y][x] = 'A';
@@ -150,7 +170,7 @@ export const zonaEn = (x: number, y: number) => {
   if (c === 'P') return 'Puerta del faro';
   if (c === 'd') return 'Muelle';
   if (c === 'p') return y > CY + 8 ? 'Puente al Barrio' : 'Puente al HackMeThon';
-  if (Math.hypot(x - BARRIO.x, y - BARRIO.y) < 14) return 'El Barrio';
+  if (bordeBarrio(x, y, true) < 1.4) return 'El Barrio';
   if (Math.hypot(x - HM.x, y - HM.y) < 13) return 'Isla del HackMeThon';
   return 'Islote';
 };

@@ -21,12 +21,18 @@ export type Tex = Uint32Array;
 export type DisenoCasa = {
   pisos: number; techoEstilo: number; material: number;
   pared: number; techo: number; puerta: number; marco: number;
-  ventana: number; balcon: boolean; toldo: boolean; neon: boolean; luz: boolean; jardin: number;
+  ventana: number; balcon: boolean; toldo: boolean; neon: boolean; luz: boolean;
   // v2: si faltan en un diseño viejo, toman el valor inicial.
-  puertaEstilo: number; paredBaja: number; neonColor: number; decoracion: number;
+  puertaEstilo: number; paredBaja: number; neonColor: number;
   persianas: boolean; macetas: boolean; enredadera: boolean; chimenea: boolean; placa: boolean; porche: boolean; cerca: boolean;
   // v3
   cercaEstilo: number; paneles: boolean; antena: boolean; bandera: boolean; guirnalda: boolean;
+  // v4: jardín libre, mural, suelo y Navidad.
+  /** Adornos del jardín: [qué (índice de ADORNOS), columna, fila] en la cuadrícula de HUECOS. */
+  objetos: [number, number, number][];
+  /** Mural de pixel art 16×16 (mismo formato que los avatares) o null. */
+  mural: string | null; muralLugar: number; suelo: number;
+  lucesNavidad: boolean; corona: boolean; nieve: boolean;
 };
 export const COLORES_CASA = [
   ['#e8e0d0', 'Hueso'], ['#fa39ba', 'Rosa'], ['#4f86ee', 'Azul'], ['#3ddc97', 'Verde'],
@@ -41,42 +47,100 @@ export const PISOS = ['1 piso', '2 pisos', '3 pisos'] as const;
 export const TECHOS = ['Mansarda', 'Dos aguas', 'Azotea', 'Una agua', 'Pirámide', 'Bóveda'] as const;
 export const MATERIALES = ['Tablas', 'Ladrillo', 'Piedra', 'Liso', 'Adobe', 'Cantera', 'Tejamanil', 'Lámina', 'Azulejo', 'Concreto'] as const;
 export const VENTANAS = ['Cuadrada', 'Redonda', 'Doble', 'Arco', 'Alta', 'Vitral'] as const;
-export const JARDINES = ['Nada', 'Flores', 'Arbusto', 'Farol', 'Árbol', 'Cactus', 'Nopal', 'Palmera', 'Girasoles', 'Pino'] as const;
 export const PUERTAS = ['Tableros', 'Lisa', 'Con vidrio', 'Arco', 'Doble', 'Redonda'] as const;
-export const DECORACIONES = ['Nada', 'Banca', 'Bicicleta', 'Fogata', 'Perrito', 'Gato', 'Arcade', 'Robot', 'Telescopio', 'Moto'] as const;
 export const CERCAS = ['Madera', 'Reja', 'Seto'] as const;
+export const SUELOS = ['Pasto', 'Grava', 'Lajas', 'Nieve', 'Flores silvestres', 'Tierra'] as const;
+export const LUGARES_MURAL = ['Frente', 'Costados', 'Atrás'] as const;
+/**
+ * Adornos del jardín. ⚠️ No cambies el orden: los diseños guardados apuntan a estos índices.
+ * `grupo` ordena el catálogo del editor.
+ */
+export const ADORNOS = [
+  ['Flores', 'plantas'], ['Arbusto', 'plantas'], ['Farol', 'cosas'], ['Árbol', 'plantas'], ['Cactus', 'plantas'], ['Nopal', 'plantas'],
+  ['Palmera', 'plantas'], ['Girasoles', 'plantas'], ['Pino', 'plantas'],
+  ['Banca', 'cosas'], ['Bicicleta', 'cosas'], ['Fogata', 'cosas'], ['Perrito', 'cosas'], ['Gato', 'cosas'], ['Arcade', 'cosas'],
+  ['Robot', 'cosas'], ['Telescopio', 'cosas'], ['Moto', 'cosas'],
+  ['Árbol de Navidad', 'navidad'], ['Nochebuenas', 'navidad'], ['Piñata', 'navidad'], ['Nacimiento', 'navidad'],
+  ['Muñeco de nieve', 'navidad'], ['Regalos', 'navidad'], ['Farolitos', 'navidad'],
+  ['Fuente', 'cosas'], ['Huerto', 'plantas'], ['Columpio', 'cosas'],
+] as const;
+export const MAX_OBJETOS = 10;
+/**
+ * Lugares del jardín donde va un adorno, en medias celdas desde la esquina de la parcela (3×4 celdas):
+ * al frente (filas 4–5, todo lo ancho) y el pasillo del costado (columnas 4–5). La casita ocupa columnas 0–3, filas 0–3;
+ * el buzón está en (0, 5).
+ */
+export const HUECOS: [number, number][] = [
+  ...[0, 1, 2, 3].flatMap((f) => [[4, f], [5, f]] as [number, number][]),
+  ...[4, 5].flatMap((f) => [0, 1, 2, 3, 4, 5].filter((c) => !(c === 0 && f === 5)).map((c) => [c, f] as [number, number])),
+];
+const esHueco = (c: number, f: number) => HUECOS.some(([a, b]) => a === c && b === f);
+/** Centro de un hueco, en celdas desde la esquina de la parcela. */
+export const posHueco = (c: number, f: number) => ({ x: (c + 0.5) / 2, y: (f + 0.5) / 2 });
 export const DISENO_INICIAL: DisenoCasa = {
   pisos: 1, techoEstilo: 1, material: 0, pared: 0, techo: 5, puerta: 2, marco: 8,
-  ventana: 0, balcon: false, toldo: true, neon: false, luz: true, jardin: 1,
-  puertaEstilo: 0, paredBaja: IGUAL, neonColor: 1, decoracion: 0,
+  ventana: 0, balcon: false, toldo: true, neon: false, luz: true,
+  puertaEstilo: 0, paredBaja: IGUAL, neonColor: 1,
   persianas: false, macetas: false, enredadera: false, chimenea: false, placa: true, porche: false, cerca: false,
   cercaEstilo: 0, paneles: false, antena: false, bandera: false, guirnalda: false,
+  objetos: [[0, 3, 4]], mural: null, muralLugar: 0, suelo: 0, lucesNavidad: false, corona: false, nieve: false,
 };
 const NC = COLORES_CASA.length - 1;
 /** Rango de cada campo numérico (se valida igual en guardar_casa, en la base). */
 export const RANGOS = {
   pisos: [1, 3], techoEstilo: [0, TECHOS.length - 1], material: [0, MATERIALES.length - 1], pared: [0, NC], techo: [0, NC], puerta: [0, NC], marco: [0, NC],
-  ventana: [0, VENTANAS.length - 1], jardin: [0, JARDINES.length - 1], puertaEstilo: [0, PUERTAS.length - 1], paredBaja: [0, IGUAL], neonColor: [0, NC],
-  decoracion: [0, DECORACIONES.length - 1], cercaEstilo: [0, CERCAS.length - 1],
+  ventana: [0, VENTANAS.length - 1], puertaEstilo: [0, PUERTAS.length - 1], paredBaja: [0, IGUAL], neonColor: [0, NC],
+  cercaEstilo: [0, CERCAS.length - 1], muralLugar: [0, LUGARES_MURAL.length - 1], suelo: [0, SUELOS.length - 1],
 } as const;
-export const BOOLEANOS = ['balcon', 'toldo', 'neon', 'luz', 'persianas', 'macetas', 'enredadera', 'chimenea', 'placa', 'porche', 'cerca', 'paneles', 'antena', 'bandera', 'guirnalda'] as const;
+export const BOOLEANOS = ['balcon', 'toldo', 'neon', 'luz', 'persianas', 'macetas', 'enredadera', 'chimenea', 'placa', 'porche', 'cerca', 'paneles', 'antena', 'bandera', 'guirnalda',
+  'lucesNavidad', 'corona', 'nieve'] as const;
+
+/** Adornos válidos: hasta MAX_OBJETOS, en huecos distintos. */
+export function leerObjetos(v: unknown): [number, number, number][] {
+  if (!Array.isArray(v)) return [];
+  const out: [number, number, number][] = [], usados = new Set<string>();
+  for (const o of v) {
+    if (!Array.isArray(o) || o.length !== 3 || !o.every(Number.isInteger)) continue;
+    const [k, c, f] = o as number[];
+    if (k < 0 || k >= ADORNOS.length || !esHueco(c, f) || usados.has(`${c},${f}`)) continue;
+    usados.add(`${c},${f}`); out.push([k, c, f]);
+    if (out.length === MAX_OBJETOS) break;
+  }
+  return out;
+}
+/** Diseños de antes del jardín libre: una planta (jardin 1–9) y una decoración (1–9) en lugares fijos. */
+function objetosViejos(o: Record<string, unknown>): [number, number, number][] | null {
+  const j = o.jardin, d = o.decoracion;
+  if (!Number.isInteger(j) && !Number.isInteger(d)) return null;
+  const out: [number, number, number][] = [];
+  if (Number.isInteger(j) && (j as number) >= 1 && (j as number) <= 9) out.push([(j as number) - 1, 3, 4]);
+  if (Number.isInteger(d) && (d as number) >= 1 && (d as number) <= 9) out.push([(d as number) + 8, 5, 4]);
+  return out;
+}
 
 /** Lee un diseño guardado sin confiar en su forma (valores fuera de rango vuelven al inicial). */
 export function leerDiseno(v: unknown): DisenoCasa {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
-  const d = { ...DISENO_INICIAL } as Record<string, number | boolean>;
+  const d = { ...DISENO_INICIAL } as unknown as Record<string, number | boolean>;
   for (const [k, [a, b]] of Object.entries(RANGOS)) { const x = o[k]; if (Number.isInteger(x) && (x as number) >= a && (x as number) <= b) d[k] = x as number; }
   for (const k of BOOLEANOS) if (typeof o[k] === 'boolean') d[k] = o[k] as boolean;
-  return d as unknown as DisenoCasa;
+  const r = d as unknown as DisenoCasa;
+  r.objetos = Array.isArray(o.objetos) ? leerObjetos(o.objetos) : objetosViejos(o) ?? DISENO_INICIAL.objetos;
+  r.mural = typeof o.mural === 'string' && /^[0-9a-f]{256}$/.test(o.mural) && /[1-9a-f]/.test(o.mural) ? o.mural : null;
+  return r;
 }
 
 /** Un diseño al azar (para "Sorpréndeme"). */
 export function disenoAleatorio(r: () => number = Math.random): DisenoCasa {
-  const d = { ...DISENO_INICIAL } as Record<string, number | boolean>;
+  const d = { ...DISENO_INICIAL } as unknown as Record<string, number | boolean>;
   for (const [k, [a, b]] of Object.entries(RANGOS)) d[k] = a + Math.floor(r() * (b - a + 1));
-  for (const k of BOOLEANOS) d[k] = r() < (k === 'luz' || k === 'placa' ? 0.8 : 0.35);
+  for (const k of BOOLEANOS) d[k] = r() < (k === 'luz' || k === 'placa' ? 0.8 : k === 'lucesNavidad' || k === 'corona' || k === 'nieve' ? 0.15 : 0.35);
   if (r() < 0.5) d.paredBaja = IGUAL;
-  return d as unknown as DisenoCasa;
+  if (r() < 0.6) d.suelo = 0;
+  const x = d as unknown as DisenoCasa, libres = [...HUECOS].sort(() => r() - 0.5);
+  x.objetos = libres.slice(0, 2 + Math.floor(r() * 4)).map(([c, f]) => [Math.floor(r() * ADORNOS.length), c, f]);
+  x.mural = null;
+  return x;
 }
 
 // ── Pintura ────────────────────────────────────────────────────────
@@ -85,6 +149,9 @@ const hex = (h: string) => rgba(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3,
 const mult = (c: number, f: number) => rgba(Math.min(255, (c & 255) * f), Math.min(255, ((c >>> 8) & 255) * f), Math.min(255, ((c >>> 16) & 255) * f), c >>> 24);
 const col = (i: number) => hex(COLORES_CASA[Math.min(NC, Math.max(0, i))][0]);
 const NEGRO = 0xff1a1212 >>> 0;
+/** Pixel que brilla de noche (ventanas encendidas, neón, foquitos): alfa 254. El World lo dibuja normal; la vista 3D lo ilumina. */
+export const LUZ = (c: number) => ((c & 0x00ffffff) | 0xfe000000) >>> 0;
+export const esLuz = (c: number) => c >>> 24 === 0xfe;
 function rnd(seed: number) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 function lienzo(h: number, w = T) {
   const t = new Uint32Array(w * h);
@@ -194,7 +261,7 @@ function material(L: L, d: DisenoCasa, y0: number, semilla: number, baja = false
 }
 
 function ventana(L: L, d: DisenoCasa, cx: number, cy: number) {
-  const marco = col(d.marco), vidrio = d.luz ? hex('#ffcf6e') : hex('#1e2a44'), brillo = d.luz ? hex('#fff1c4') : hex('#4f86ee');
+  const marco = col(d.marco), vidrio = d.luz ? LUZ(hex('#ffcf6e')) : hex('#1e2a44'), brillo = d.luz ? LUZ(hex('#fff1c4')) : hex('#4f86ee');
   const { rect, px } = L;
   if (d.ventana === 1) { // redonda
     for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) { const r = Math.hypot(x, y); if (r <= 9) px(cx + x, cy + y, r > 7.4 ? marco : vidrio); }
@@ -212,7 +279,7 @@ function ventana(L: L, d: DisenoCasa, cx: number, cy: number) {
     rect(cx - 6, cy - 15, 12, 26, marco); rect(cx - 5, cy - 14, 10, 24, vidrio);
     for (const y of [cy - 6, cy + 2]) rect(cx - 5, y, 10, 1, marco); px(cx - 3, cy - 12, brillo);
   } else if (d.ventana === 5) { // vitral: arco con cristales de colores
-    const colores = ['#fa39ba', '#4f86ee', '#3ddc97', '#ffcf6e'].map((h) => (d.luz ? hex(h) : mult(hex(h), 0.55)));
+    const colores = ['#fa39ba', '#4f86ee', '#3ddc97', '#ffcf6e'].map((h) => (d.luz ? LUZ(hex(h)) : mult(hex(h), 0.55)));
     for (let y = -12; y <= 10; y++) for (let x = -9; x <= 9; x++) {
       const dentro = y >= -3 || Math.hypot(x, y + 3) <= 9; if (!dentro) continue;
       const borde = y === 10 || Math.abs(x) >= 8 || (y < -3 && Math.hypot(x, y + 3) > 7.6);
@@ -230,7 +297,7 @@ function ventana(L: L, d: DisenoCasa, cx: number, cy: number) {
   }
 }
 function puerta(L: L, d: DisenoCasa, y0: number, cristal = false) {
-  const p = col(d.puerta), vidrio = d.luz ? hex('#ffcf6e') : hex('#1e2a44'), muro = col(d.paredBaja < IGUAL ? d.paredBaja : d.pared);
+  const p = col(d.puerta), vidrio = d.luz ? LUZ(hex('#ffcf6e')) : hex('#1e2a44'), muro = col(d.paredBaja < IGUAL ? d.paredBaja : d.pared);
   if (!cristal && d.puertaEstilo === 5) { // redonda
     for (let y = 0; y < 36; y++) for (let x = 0; x < 28; x++) {
       const dx = x - 13.5, dy = y - 22, r = Math.hypot(dx, dy);
@@ -286,6 +353,7 @@ function techo(L: L, d: DisenoCasa, c: IdCara, semilla: number, para3d: boolean)
   if (d.techoEstilo === 2) { // azotea: barandal con huecos
     L.rect(0, H - 6, T, 6, mult(col(d.pared), 0.9)); L.rect(0, H - 7, T, 1, mult(te, 0.6));
     L.rect(0, 0, T, 3, te); for (let x = 0; x < T; x += 8) L.rect(x, 0, 3, H - 6, te);
+    if (d.nieve) { L.rect(0, 0, T, 2, hex('#ffffff')); for (let x = 0; x < T; x += 8) L.rect(x, H - 8, 3, 1, hex('#ffffff')); }
     return;
   }
   // Una agua: los extremos altos son muro (con la orilla del techo arriba); lo demás son tejas.
@@ -295,7 +363,8 @@ function techo(L: L, d: DisenoCasa, c: IdCara, semilla: number, para3d: boolean)
     const r = perfil(d, c, (x + 0.5) / T, para3d), corte = Math.round(H * (1 - r));
     for (let y = 0; y < H; y++) {
       if (y < corte) { L.t[y * T + x] = 0; continue; }
-      if (esMuro) { if (y - corte < 3) L.t[y * T + x] = mult(te, y - corte < 2 ? 0.85 : 0.5); continue; }
+      if (esMuro) { if (y - corte < 3) L.t[y * T + x] = d.nieve && y - corte < 2 ? nevado(x, y) : mult(te, y - corte < 2 ? 0.85 : 0.5); continue; }
+      if (d.nieve && y < H - 2 && (para3d || y - corte < Math.max(4, (H - corte) * 0.7))) { L.t[y * T + x] = nevado(x, y); continue; }
       const fila = (y / 4) | 0, teja = ((x + (fila % 2) * 4) / 8) | 0;
       L.t[y * T + x] = mult(te, y % 4 === 3 ? 0.62 : 0.85 + 0.15 * ((teja + fila) % 2));
     }
@@ -351,13 +420,52 @@ function placa(izq: Cara, der: Cara, d: DisenoCasa, y0: number, texto: string) {
   [...s].forEach((ch, i) => { const g = LETRAS[ch]; if (g) for (let k = 0; k < 15; k++) if (g[k] === '1')
     for (let v = 0; v < e; v++) for (let u = 0; u < e; u++) pon(x0 + 2 + i * 4 * e + (k % 3) * e + u, yb + 2 + ((k / 3) | 0) * e + v, letra); });
 }
+/** En qué caras (planta baja) va el mural, según muralLugar. */
+const CARAS_MURAL: IdCara[][] = [['fd'], ['oi', 'ed'], ['ai']];
+/** Mural 16×16 pintado a 3× sobre el muro (lo transparente deja ver la pared). */
+function mural(L: L, m: string, y0: number) {
+  for (let i = 0; i < 256; i++) { const c = PALETA[parseInt(m[i], 16)]; if (c) L.rect(8 + (i % 16) * 3, y0 + ((i / 16) | 0) * 3, 3, 3, hex(c)); }
+}
+const FOCOS = ['#e63946', '#3ddc97', '#ffd166', '#4f86ee'].map(hex);
+/** Serie de luces navideñas de colores bajo el alero. */
+function seriesNavidad(L: L, y0: number, semilla: number) {
+  const cable = hex('#1e4a2a');
+  for (let x = 0; x < T; x++) {
+    const y = y0 + 3 + Math.round(1.5 * Math.sin((x / T) * Math.PI * 4 + semilla));
+    L.px(x, y, cable);
+    if ((x + 2) % 6 === 0) { const c = LUZ(FOCOS[((x / 6) | 0) % 4]); L.rect(x, y + 1, 2, 3, c); }
+  }
+}
+/** Luces alrededor de la puerta. */
+function lucesPuerta(L: L, y0: number) {
+  const cable = hex('#1e4a2a');
+  L.rect(16, y0 + 23, 32, 1, cable); L.rect(16, y0 + 23, 1, 41, cable); L.rect(47, y0 + 23, 1, 41, cable);
+  let k = 0;
+  for (let x = 17; x < 47; x += 5) L.rect(x, y0 + 24, 2, 2, LUZ(FOCOS[k++ % 4]));
+  for (let y = y0 + 29; y < y0 + 62; y += 5) { L.rect(14, y, 2, 2, LUZ(FOCOS[k++ % 4])); L.rect(48, y, 2, 2, LUZ(FOCOS[k++ % 4])); }
+}
+/** Corona navideña colgada en la puerta. */
+function corona(L: L, y0: number) {
+  const cx = 32, cy = y0 + 39;
+  for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const r = Math.hypot(x, y); if (r <= 7 && r >= 3.6) L.px(cx + x, cy + y, hex((x * 3 + y * 5) & 3 ? '#1e6b3a' : '#3a9a5a')); }
+  for (const [x, y] of [[-5, -3], [4, -5], [6, 2], [-3, 5], [0, -6]] as const) L.px(cx + x, cy + y, hex('#e63946'));
+  L.rect(cx - 3, cy + 5, 6, 3, hex('#e63946')); L.px(cx - 3, cy + 8, hex('#e63946')); L.px(cx + 2, cy + 8, hex('#e63946'));
+}
+/** Carámbanos colgando del alero. */
+function carambanos(L: L, y0: number, semilla: number) {
+  const r = rnd(semilla * 31);
+  for (let x = 1; x < T; x += 3 + ((r() * 3) | 0)) { const largo = 1 + ((r() * 4) | 0); for (let j = 0; j < largo; j++) L.px(x, y0 + j, hex(j === largo - 1 ? '#bfe3ff' : '#ffffff')); }
+}
+/** Nieve sobre las tejas. */
+const nevado = (x: number, y: number) => hex(((x * 7 + y * 13) & 15) === 0 ? '#cfe6ff' : ((x * 5 + y * 3) & 7) === 0 ? '#e8f3ff' : '#ffffff');
+
 /** Guirnalda de foquitos colgada bajo el techo. */
 function guirnalda(L: L, y0: number, semilla: number) {
   const cable = hex('#2a2a3a'), colores = ['#ffcf6e', '#fa39ba', '#3ddc97', '#7fd3e6'].map(hex);
   for (let x = 0; x < T; x++) {
     const y = y0 + 8 + Math.round(2.5 * Math.sin((x / T) * Math.PI * 2));
     L.px(x, y, cable);
-    if ((x + semilla) % 8 === 4) { L.px(x, y + 1, colores[((x + semilla) >> 3) & 3]); L.px(x, y + 2, colores[((x + semilla) >> 3) & 3]); }
+    if ((x + semilla) % 8 === 4) { const c = LUZ(colores[((x + semilla) >> 3) & 3]); L.px(x, y + 1, c); L.px(x, y + 2, c); }
   }
 }
 
@@ -377,10 +485,18 @@ export function texturasCasa(d: DisenoCasa, usuario = '', avatar: string | null 
       const y0 = RH + (d.pisos - 1 - n) * T; // n = 0 es la planta baja (abajo)
       material(L, d, y0, semilla * 7 + n, n === 0);
       if (n > 0) L.rect(0, y0 + T - 3, T, 3, col(d.marco)); // cornisa entre pisos
-      if (n === d.pisos - 1 && d.neon) { const ne = col(d.neonColor); L.rect(0, y0, T, 3, ne); L.rect(0, y0 + 1, T, 1, mult(ne, 1.6)); L.rect(0, y0 + 3, T, 2, mult(ne, 0.5)); }
+      if (n === d.pisos - 1 && d.neon) { const ne = col(d.neonColor); L.rect(0, y0, T, 3, LUZ(ne)); L.rect(0, y0 + 1, T, 1, LUZ(mult(ne, 1.6))); L.rect(0, y0 + 3, T, 2, mult(ne, 0.5)); }
       if (n === d.pisos - 1 && d.guirnalda) guirnalda(L, y0 + (d.neon ? 4 : 0), semilla);
+      if (n === d.pisos - 1 && d.lucesNavidad) seriesNavidad(L, y0 + (d.neon ? 4 : 0), semilla);
+      if (n === d.pisos - 1 && d.nieve) carambanos(L, y0, semilla);
       const costadoCalle = c === 'od' || c === 'ei'; // la mitad del costado que da a la calle lleva tu avatar arriba
-      if (c === 'fi' && n === 0) { puerta(L, d, y0); if (d.toldo) toldo(L, d, y0); }
+      const conMural = n === 0 && d.mural && CARAS_MURAL[d.muralLugar]?.includes(c);
+      if (conMural) mural(L, d.mural!, y0 + (c === 'fd' ? 13 : 8));
+      else if (c === 'fi' && n === 0) {
+        puerta(L, d, y0); if (d.toldo) toldo(L, d, y0);
+        if (d.lucesNavidad) lucesPuerta(L, y0);
+        if (d.corona) corona(L, y0);
+      }
       else if (c === 'fi' && d.balcon) puerta(L, d, y0, true);
       else if (l === 'a') { if (n > 0 || c === 'ad') ventana(L, d, 32, y0 + 30); }
       else if (costadoCalle && n === d.pisos - 1 && avatar && /^[0-9a-f]{256}$/.test(avatar)) logo(L, d, y0, avatar);
@@ -410,7 +526,7 @@ export function texturaTejas(d: DisenoCasa, alto = T): Tex {
   const L = lienzo(alto), te = col(d.techo);
   for (let y = 0; y < alto; y++) for (let x = 0; x < T; x++) {
     const fila = (y / 4) | 0, teja = ((x + (fila % 2) * 4) / 8) | 0;
-    L.t[y * T + x] = mult(te, y % 4 === 3 ? 0.62 : 0.85 + 0.15 * ((teja + fila) % 2));
+    L.t[y * T + x] = d.nieve ? nevado(x, y) : mult(te, y % 4 === 3 ? 0.62 : 0.85 + 0.15 * ((teja + fila) % 2));
   }
   if (d.paneles) paneles(L, 0, alto);
   return L.t;
@@ -421,6 +537,7 @@ export function texturaAzotea(d: DisenoCasa): Tex {
   L.rect(0, 0, T, T, c);
   for (let k = 0; k < 160; k++) L.px((r() * T) | 0, (r() * T) | 0, mult(c, 0.9 + r() * 0.15));
   for (let i = 0; i < T; i += 16) { L.rect(i, 0, 1, T, mult(c, 0.8)); L.rect(0, i, T, 1, mult(c, 0.8)); }
+  if (d.nieve) for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) if (((x * 3 + y * 7) & 7) !== 0) L.px(x, y, nevado(x, y));
   if (d.paneles) paneles(L, 20, 60);
   return L.t;
 }
@@ -587,4 +704,165 @@ export function jardin(k: number): { tex: Tex; escala: number; solido: number } 
     return { tex: t, escala: 2.0, solido: 0.2 };
   }
   return null;
+}
+
+// ── Jardín libre: un catálogo único de adornos ─────────────────────
+type Adorno = { tex: Tex; escala: number; solido: number };
+const cacheAdornos = new Map<number, Adorno | null>();
+/** Sprite de un adorno de ADORNOS (escala en unidades del mundo; `solido` = radio con el que choca quien camina). */
+export function adorno(k: number): Adorno | null {
+  if (cacheAdornos.has(k)) return cacheAdornos.get(k)!;
+  const a = k < 9 ? jardin(k + 1) : k < 18 ? decoracion(k - 8) : extra(k);
+  cacheAdornos.set(k, a);
+  return a;
+}
+function extra(k: number): Adorno | null {
+  const { t, rect, px } = sprite();
+  const elipse = (cx: number, cy: number, rx: number, ry: number, f: (x: number, y: number) => number) => {
+    for (let y = -ry; y <= ry; y++) for (let x = -rx; x <= rx; x++) if ((x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1) px(cx + x, cy + y, f(x, y));
+  };
+  if (k === 18) { // árbol de Navidad con esferas, foquitos y estrella
+    rect(29, 54, 6, 10, hex('#5a3a22'));
+    for (let y = 8; y < 56; y++) { const w = Math.round(((y - 8) % 16) * 0.8 + (y - 8) / 3.2); rect(32 - w, y, w * 2, 1, hex((y + w) % 6 ? '#1e6b3a' : '#2a8a4a')); }
+    const r = rnd(18);
+    for (let i = 0; i < 16; i++) { const y = 14 + ((r() * 38) | 0), w = Math.round(((y - 8) % 16) * 0.8 + (y - 8) / 3.2) - 1, x = 32 - w + ((r() * w * 2) | 0); rect(x, y, 2, 2, LUZ(FOCOS[i % 4])); }
+    for (const [x, y] of [[32, 2], [31, 3], [33, 3], [30, 4], [34, 4], [32, 4], [31, 5], [33, 5], [32, 6], [30, 6], [34, 6]] as const) px(x, y, LUZ(hex('#ffd166')));
+    return { tex: t, escala: 1.6, solido: 0.2 };
+  }
+  if (k === 19) { // nochebuenas en macetas
+    for (const cx of [18, 46]) {
+      rect(cx - 7, 52, 14, 12, hex('#b5523b')); rect(cx - 8, 50, 16, 3, hex('#8d3a2a'));
+      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; for (let j = 2; j < 9; j++) px(cx + Math.cos(a) * j, 40 + Math.sin(a) * j * 0.8, hex(j > 6 ? '#b0182a' : '#e63946')); }
+      for (const [x, y] of [[-8, 46], [7, 47], [-2, 48]] as const) rect(cx + x, y, 3, 2, hex('#2a6b44'));
+      rect(cx - 1, 39, 3, 3, hex('#ffd166'));
+    }
+    return { tex: t, escala: 0.6, solido: 0.1 };
+  }
+  if (k === 20) { // piñata de picos colgada de un poste
+    rect(6, 4, 3, 60, hex('#5a3a22')); rect(6, 4, 30, 2, hex('#5a3a22')); rect(34, 6, 1, 10, hex('#c9c3b6'));
+    elipse(34, 26, 9, 9, (x, y) => hex(((x + y + 20) >> 2) % 3 === 0 ? '#fa39ba' : ((x + y + 20) >> 2) % 3 === 1 ? '#ffd166' : '#4f86ee'));
+    const picos: [number, number, string][] = [[34, 12, '#3ddc97'], [21, 22, '#e63946'], [47, 22, '#ffd166'], [26, 38, '#4f86ee'], [42, 38, '#fa39ba']];
+    for (const [x, y, c] of picos) { const dx = Math.sign(x - 34), dy = Math.sign(y - 26); for (let i = 0; i < 7; i++) rect(x - dx * i - 1 + (dx ? 0 : 0), y - dy * i, 3 - ((i / 3) | 0), 2, hex(c)); rect(x, y + 2, 1, 5, hex(c)); }
+    return { tex: t, escala: 1.0, solido: 0.1 };
+  }
+  if (k === 21) { // nacimiento: portal con techito y figuras
+    const m = hex('#8d5524'); rect(8, 20, 4, 44, m); rect(52, 20, 4, 44, m);
+    for (let i = 0; i < 26; i++) { rect(32 - i, 6 + i * 0.55, 2, 3, mult(m, 0.8)); rect(31 + i, 6 + i * 0.55, 2, 3, mult(m, 0.8)); }
+    rect(12, 56, 40, 8, hex('#c9a35a'));
+    for (const [x, c, h] of [[18, '#4f86ee', 22], [44, '#8d5524', 24]] as const) { rect(x - 4, 64 - h, 8, h - 6, hex(c)); elipse(x, 64 - h - 2, 3, 3, () => hex('#f1c27d')); }
+    rect(27, 52, 10, 5, hex('#c98a52')); elipse(32, 51, 3, 2, () => hex('#f1c27d'));
+    for (const [x, y] of [[32, 2], [31, 1], [33, 1], [32, 0]] as const) px(x, y + 1, LUZ(hex('#ffd166')));
+    return { tex: t, escala: 0.9, solido: 0.25 };
+  }
+  if (k === 22) { // muñeco de nieve
+    const b = hex('#ffffff'), s = hex('#cfe6ff');
+    elipse(32, 52, 13, 11, (x, y) => (x + y > 10 ? s : b)); elipse(32, 33, 10, 9, (x, y) => (x + y > 8 ? s : b)); elipse(32, 17, 8, 7, (x, y) => (x + y > 6 ? s : b));
+    rect(24, 6, 16, 3, NEGRO); rect(27, 0, 10, 7, NEGRO); rect(27, 5, 10, 1, hex('#e63946'));
+    px(29, 15, NEGRO); px(35, 15, NEGRO); rect(32, 18, 5, 2, hex('#f4a261'));
+    rect(24, 24, 16, 3, hex('#e63946')); rect(36, 26, 3, 8, hex('#e63946'));
+    for (const y of [31, 36, 41]) rect(31, y, 2, 2, NEGRO);
+    for (let i = 0; i < 10; i++) { px(21 - i, 31 - i * 0.6, hex('#5a3a22')); px(43 + i, 31 - i * 0.6, hex('#5a3a22')); }
+    return { tex: t, escala: 0.8, solido: 0.2 };
+  }
+  if (k === 23) { // regalos
+    const cajas: [number, number, number, number, string, string][] = [[8, 44, 22, 20, '#e63946', '#ffd166'], [30, 38, 18, 26, '#4f86ee', '#ffffff'], [46, 50, 14, 14, '#3ddc97', '#e63946']];
+    for (const [x, y, w, h, c, l] of cajas) {
+      rect(x, y, w, h, hex(c)); rect(x, y, w, 2, mult(hex(c), 1.2)); rect(x + w / 2 - 1, y, 3, h, hex(l)); rect(x, y + 4, w, 2, hex(l));
+      rect(x + w / 2 - 5, y - 4, 4, 4, hex(l)); rect(x + w / 2 + 2, y - 4, 4, 4, hex(l));
+    }
+    return { tex: t, escala: 0.55, solido: 0.15 };
+  }
+  if (k === 24) { // farolitos (luminarias de papel con vela)
+    for (const cx of [12, 32, 52]) {
+      rect(cx - 6, 46, 12, 18, LUZ(hex('#f4c27a'))); rect(cx - 6, 46, 12, 2, hex('#c98a52')); rect(cx - 6, 46, 1, 18, hex('#c98a52'));
+      rect(cx - 1, 52, 3, 6, LUZ(hex('#fff1c4'))); px(cx, 51, LUZ(hex('#ffd166')));
+      for (let y = 49; y < 62; y += 4) px(cx + 3, y, hex('#e0a860'));
+    }
+    return { tex: t, escala: 0.5, solido: 0 };
+  }
+  if (k === 25) { // fuente
+    const p = hex('#a8a2b4'), o = hex('#6a6478'), a = hex('#7fd3e6');
+    elipse(32, 56, 26, 7, (x, y) => (y < -3 ? o : p)); elipse(32, 54, 22, 4, () => a);
+    rect(29, 28, 6, 26, p); elipse(32, 28, 12, 3, (x, y) => (y < 0 ? o : p)); elipse(32, 27, 9, 2, () => a);
+    for (let i = 0; i < 10; i++) { px(32 - i * 0.9, 18 + i * i * 0.12, a); px(32 + i * 0.9, 18 + i * i * 0.12, a); }
+    rect(31, 12, 2, 8, a);
+    return { tex: t, escala: 0.8, solido: 0.3 };
+  }
+  if (k === 26) { // huerto: surcos con lechugas y zanahorias
+    for (const y of [40, 50, 60]) { rect(4, y, 56, 4, hex('#5a3a22')); for (let x = 8; x < 58; x += 8) { elipse(x, y - 2, 3, 3, (a, b) => hex((a + b) & 1 ? '#3ddc97' : '#2a9d8f')); if (y === 50) rect(x - 1, y - 7, 2, 3, hex('#f4a261')); } }
+    rect(4, 30, 2, 34, hex('#8d5524')); rect(2, 28, 10, 6, hex('#e8e0d0'));
+    return { tex: t, escala: 0.6, solido: 0 };
+  }
+  if (k === 27) { // columpio
+    const m = hex('#8d5524');
+    for (let i = 0; i < 52; i++) { px(8 + i * 0.2, 12 + i, m); px(9 + i * 0.2, 12 + i, m); px(56 - i * 0.2, 12 + i, m); px(55 - i * 0.2, 12 + i, m); }
+    rect(6, 10, 52, 4, m);
+    rect(23, 14, 1, 32, hex('#c9c3b6')); rect(40, 14, 1, 32, hex('#c9c3b6')); rect(20, 46, 24, 4, hex('#e63946'));
+    return { tex: t, escala: 1.1, solido: 0.25 };
+  }
+  return null;
+}
+
+/** Suelo del jardín (frente y pasillo de la parcela). 0 = el pasto del Barrio. */
+export function texturaSuelo(k: number): Tex | null {
+  if (k <= 0 || k >= SUELOS.length) return null;
+  const L = lienzo(T), r = rnd(40 + k);
+  if (k === 1) { // grava
+    L.rect(0, 0, T, T, hex('#8a8494'));
+    for (let i = 0; i < 700; i++) L.px((r() * T) | 0, (r() * T) | 0, hex(['#a8a2b4', '#6a6478', '#b6b0c4', '#77718a'][(r() * 4) | 0]));
+  } else if (k === 2) { // lajas
+    L.rect(0, 0, T, T, hex('#3a3442'));
+    for (let y = 0; y < T; y += 16) for (let x = (y / 16) % 2 ? -8 : 0; x < T; x += 16) {
+      const c = hex(['#9a94a8', '#a8a2b4', '#8a8494'][((x + y) >> 4) % 3 & 3] ?? '#9a94a8');
+      L.rect(x + 1, y + 1, 14, 14, c); L.rect(x + 1, y + 14, 14, 1, mult(c, 0.8));
+    }
+  } else if (k === 3) { // nieve
+    for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) L.px(x, y, r() < 0.06 ? hex('#cfe6ff') : r() < 0.1 ? hex('#e8f3ff') : hex('#f4f8ff'));
+  } else if (k === 4) { // flores silvestres
+    L.rect(0, 0, T, T, hex('#2f6b24'));
+    for (let i = 0; i < 500; i++) L.px((r() * T) | 0, (r() * T) | 0, hex(r() < 0.5 ? '#3a7a2a' : '#52a83d'));
+    for (let i = 0; i < 60; i++) { const x = (r() * 62) | 0, y = (r() * 62) | 0, c = hex(['#fa39ba', '#ffd166', '#ffffff', '#7fd3e6'][(r() * 4) | 0]); L.px(x, y, c); L.px(x + 1, y, c); L.px(x, y + 1, c); }
+  } else { // tierra
+    L.rect(0, 0, T, T, hex('#6a4a2e'));
+    for (let i = 0; i < 600; i++) L.px((r() * T) | 0, (r() * T) | 0, hex(r() < 0.5 ? '#5a3a22' : '#7a5636'));
+  }
+  return L.t;
+}
+
+/** Trofeo dorado junto al buzón de las casitas ganadoras del concurso. */
+export function trofeo(): Tex {
+  const { t, rect, px } = sprite();
+  const o = hex('#ffd166'), b = hex('#fff1c4'), s = hex('#c9952e');
+  rect(22, 54, 20, 10, hex('#5a3a22')); rect(24, 50, 16, 4, s);
+  rect(30, 40, 4, 10, s);
+  for (let y = 10; y < 40; y++) { const w = Math.round(14 - ((y - 10) / 30) ** 2 * 12); rect(32 - w, y, w * 2, 1, y < 13 ? b : o); px(32 - w, y, s); }
+  for (let y = 14; y < 28; y++) { px(15 - ((y - 14) / 5), y, s); px(48 + ((y - 14) / 5), y, s); }
+  rect(26, 16, 2, 14, b);
+  for (const [x, y] of [[32, 22], [31, 23], [33, 23], [32, 24], [30, 24], [34, 24]] as const) px(x, y, hex('#fa39ba'));
+  return t;
+}
+
+// ── Postal (imagen de la casita de frente, para compartir) ─────────
+/** La casita de frente con su jardín, en pixeles (sin navegador): para la imagen al compartir. */
+export function postal(d: DisenoCasa, usuario: string, avatar: string | null): { px: Uint32Array; w: number; h: number } {
+  const t = texturasCasa(d, usuario, avatar), th = t.caras.fi.th;
+  const w = 256, suelo = 40, h = Math.max(150, th + suelo + 24), piso = h - suelo, px = new Uint32Array(w * h);
+  for (let y = 0; y < h; y++) { const k = y / piso; const c = y < piso ? rgba(26 + 64 * k, 15 + 27 * k, 48 + 42 * k) : 0; px.fill(c, y * w, (y + 1) * w); }
+  const ts = texturaSuelo(d.suelo);
+  for (let y = piso; y < h; y++) for (let x = 0; x < w; x++) px[y * w + x] = ts ? ts[((y - piso) & 63) * T + (x & 63)] : hex(((x * 7 + y * 13) & 7) === 0 ? '#3a7a2a' : '#2f6b24');
+  const pon = (tex: Tex, tw: number, tht: number, x0: number, y0: number, e = 1) => {
+    const W = Math.round(tw * e), H = Math.round(tht * e);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const c = tex[((y / e) | 0) * tw + ((x / e) | 0)], X = x0 + x, Y = y0 + y;
+      if (c >>> 24 && X >= 0 && Y >= 0 && X < w && Y < h) px[Y * w + X] = (c | 0xff000000) >>> 0;
+    }
+  };
+  const x0 = 48, base = piso + 6;
+  pon(t.caras.fi.tex, T, th, x0, base - th); pon(t.caras.fd.tex, T, th, x0 + T, base - th);
+  // El jardín, de atrás hacia adelante: 1 celda = 64 px, como en el mundo.
+  const sprite = (tex: Tex, cx: number, fila: number, escala: number) => { const s = escala; pon(tex, T, T, Math.round(x0 + cx * T - (T * s) / 2), Math.round(base + (fila - 3.5) * 8 - T * s), s); };
+  for (const [k, c, f] of [...d.objetos].sort((a, b) => a[2] - b[2])) { const a = adorno(k); if (a) sprite(a.tex, posHueco(c, f).x, Math.max(f, 4), a.escala); }
+  sprite(buzon(d), 0.35, 5, 0.55);
+  if (d.cerca) { const ct = cerca(d); for (const dx of [0.25, 0.75, 1.25, 1.75]) sprite(ct, dx, 6, 0.5); }
+  return { px, w, h };
 }

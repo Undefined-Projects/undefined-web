@@ -10,3 +10,8 @@ export const headHack = (title: string, num = 'HMT') => ({
   num, title,
   bg: [g('90%', '5%', 'rgba(250,57,186,0.12)'), g('5%', '60%', 'rgba(33,73,142,0.16)'), g('60%', '100%', 'rgba(163,33,152,0.10)')].join(', '),
 });
+
+export const HEAD_BARRIO = {
+  num: 'BRR', title: 'El Barrio',
+  bg: [g('80%', '8%', 'rgba(255,209,102,0.10)'), g('8%', '85%', 'rgba(61,220,151,0.08)'), g('60%', '100%', 'rgba(250,57,186,0.08)')].join(', '),
+};

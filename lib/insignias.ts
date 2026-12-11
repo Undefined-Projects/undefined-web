@@ -2,7 +2,7 @@
  * Insignias de la comunidad: se ganan solas con lo que cada quien ya hizo (no se guardan en la base).
  * El cálculo está en lib/comunidad.ts; aquí, el catálogo y su pixel art 8×8 ("#" color, "+" brillo, "." vacío).
  */
-export type IdInsignia = 'fundador' | 'veterano' | 'podio' | 'capitan' | 'red' | 'aprendiz' | 'retador' | 'mente' | 'vecino' | 'artista';
+export type IdInsignia = 'fundador' | 'veterano' | 'podio' | 'capitan' | 'red' | 'aprendiz' | 'retador' | 'mente' | 'vecino' | 'artista' | 'anfitrion' | 'arquitecto';
 
 export type Insignia = { id: IdInsignia; nombre: string; como: string; color: string; brillo: string; px: string[] };
 
@@ -42,6 +42,14 @@ export const INSIGNIAS: Insignia[] = [
   {
     id: 'vecino', nombre: 'Vecino/a', como: 'Tiene casita en El Barrio del 3D World.', color: '#3DDC97', brillo: '#B4F5D4',
     px: ['...##...', '..####..', '.######.', '########', '.#++#.#.', '.#++#.#.', '.####.#.', '.######.'],
+  },
+  {
+    id: 'anfitrion', nombre: 'Casa abierta', como: 'Participó con su casita en un concurso del Barrio.', color: '#F4A261', brillo: '#FFE0C2',
+    px: ['...##...', '..#++#..', '.######.', '##.##.##', '.#++++#.', '.#+##+#.', '.#+##+#.', '########'],
+  },
+  {
+    id: 'arquitecto', nombre: 'Arquitecto/a del Barrio', como: 'Ganó el 1.er lugar en una categoría del concurso de casitas.', color: '#FFD166', brillo: '#FFF3C4',
+    px: ['#.#..#.#', '########', '.#+##+#.', '.######.', '..####..', '...##...', '..####..', '.######.'],
   },
   {
     id: 'artista', nombre: 'Artista pixel', como: 'Diseñó su avatar de pixel.', color: '#FF8DB4', brillo: '#FFD3EE',

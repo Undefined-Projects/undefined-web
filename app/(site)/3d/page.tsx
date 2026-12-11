@@ -6,6 +6,7 @@ import type { EquipoHM } from '@/lib/mundo3d/isla-hm';
 import { getSitio } from '@/lib/content';
 import { publicClient } from '@/lib/supabase/public';
 import { OBJETOS, RETRATOS } from '@/lib/mundo3d/mapa';
+import { getLogrosBarrio } from '@/lib/barrio';
 
 export const metadata: Metadata = {
   title: 'Undefined 3D World',
@@ -31,8 +32,11 @@ async function getEquiposHM(): Promise<EquipoHM[]> {
 
 /** Casitas del Barrio (solo de quienes eligieron aparecer en el mundo). */
 async function getCasas(): Promise<CasaMundo[]> {
-  const { data } = await publicClient().from('casas').select('parcela, diseno, perfiles!inner(usuario, avatar, en_mundo)').eq('perfiles.en_mundo', true);
-  return (data ?? []).map((c) => ({ u: c.perfiles.usuario, av: c.perfiles.avatar, parcela: c.parcela, d: c.diseno }));
+  const [{ data }, { conTrofeo }] = await Promise.all([
+    publicClient().from('casas').select('perfil_id, parcela, diseno, perfiles!inner(usuario, avatar, en_mundo)').eq('perfiles.en_mundo', true),
+    getLogrosBarrio(),
+  ]);
+  return (data ?? []).map((c) => ({ u: c.perfiles.usuario, av: c.perfiles.avatar, parcela: c.parcela, d: c.diseno, premio: conTrofeo.has(c.perfil_id) }));
 }
 
 export default async function Page() {

@@ -81,6 +81,72 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"concurso_casas": {
+                  Row: {
+                    "concurso_id": string,"diseno": NonNullable<Json>,"parcela": number,"perfil_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "concurso_id": string,"diseno": NonNullable<Json>,"parcela": number,"perfil_id": string
+                  }
+                  Update: {
+                    "concurso_id"?: string,"diseno"?: NonNullable<Json>,"parcela"?: number,"perfil_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "concurso_casas_concurso_id_fkey"
+      columns: ["concurso_id"]
+isOneToOne: false
+      referencedRelation: "concursos"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "concurso_casas_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"concurso_votos": {
+                  Row: {
+                    "categoria": string,"concurso_id": string,"creado_en": string,"perfil_id": string,"votante": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "categoria": string,"concurso_id": string,"creado_en"?: string,"perfil_id": string,"votante": string
+                  }
+                  Update: {
+                    "categoria"?: string,"concurso_id"?: string,"creado_en"?: string,"perfil_id"?: string,"votante"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "concurso_votos_concurso_id_perfil_id_fkey"
+      columns: ["concurso_id","perfil_id"]
+isOneToOne: false
+      referencedRelation: "concurso_casas"
+      referencedColumns: ["concurso_id","perfil_id"]
+    },{
+      foreignKeyName: "concurso_votos_votante_fkey"
+      columns: ["votante"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"concursos": {
+                  Row: {
+                    "categorias": (string)[],"congelado_en": string | null,"construccion_hasta": string,"creado_en": string,"descripcion": string | null,"id": string,"nombre": string,"slug": string,"votacion_hasta": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "categorias": (string)[],"congelado_en"?: string | null,"construccion_hasta": string,"creado_en"?: string,"descripcion"?: string | null,"id"?: string,"nombre": string,"slug": string,"votacion_hasta": string
+                  }
+                  Update: {
+                    "categorias"?: (string)[],"congelado_en"?: string | null,"construccion_hasta"?: string,"creado_en"?: string,"descripcion"?: string | null,"id"?: string,"nombre"?: string,"slug"?: string,"votacion_hasta"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"datos_personales": {
                   Row: {
                     "actualizado_en": string,"carrera": string | null,"codigo_postal": string,"correo_contacto": string,"curp": string,"escuela": string | null,"genero": Database["public"]['Enums']["genero"],"nacimiento": string,"nombre_completo": string,"ocupacion": Database["public"]['Enums']["ocupacion"],"perfil_id": string,"periodo": number | null,"periodo_tipo": Database["public"]['Enums']["periodo_escolar"] | null,"privacidad_aceptada_en": string,"telefono": string,"tutor_autoriza": boolean
@@ -399,6 +465,12 @@ isOneToOne: false
 "casa_entero":
 { Args: { "a": number,"b": number,"k": string,"p": Json }; Returns: number
                            },
+"casa_objetos":
+{ Args: { "p": Json }; Returns: Json
+                           },
+"congelar_concursos":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "crear_equipo":
 { Args: { "p_evento": string,"p_nombre": string,"p_responsiva": boolean }; Returns: string
                            },
@@ -429,14 +501,32 @@ isOneToOne: false
 "nuevo_codigo":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"participacion_concurso":
+{ Args: { "p_concurso": string }; Returns: {
+              "categoria": string,"votos": number
+            }[]
+                           },
+"podios_barrio":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "categoria": string,"concurso_id": string,"lugar": number,"perfil_id": string
+            }[]
+                           },
 "quitar_casa":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"quitar_voto":
+{ Args: { "p_categoria": string,"p_concurso": string }; Returns: undefined
                            },
 "registrar_visita":
 { Args: { "p_contar"?: boolean,"p_ruta": string }; Returns: number
                            },
 "responder_reto":
 { Args: { "p_respuesta": string,"p_reto": string }; Returns: boolean
+                           },
+"resultados_concurso":
+{ Args: { "p_concurso": string }; Returns: {
+              "avatar": string,"categoria": string,"lugar": number,"nombre": string,"usuario": string,"votos": number
+            }[]
                            },
 "retos_publicos":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -459,6 +549,9 @@ isOneToOne: false
 { Args: { "p_folio": string }; Returns: {
               "evento": string,"fecha": string,"nombre": string,"tipo": Database["public"]['Enums']["tipo_evento"]
             }[]
+                           },
+"votar_casa":
+{ Args: { "p_casa": string,"p_categoria": string,"p_concurso": string }; Returns: undefined
                            }
           }
           Enums: {

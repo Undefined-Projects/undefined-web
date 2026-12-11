@@ -87,6 +87,12 @@ export default async function Page() {
         </section>
       ))}
 
+      <Link href="/barrio" className="card card--glass value edicion-card">
+        <span className="eyebrow">» El Barrio</span>
+        <strong>La casa más bonita del Barrio →</strong>
+        <span>Mira las casitas de la comunidad, vota en el concurso y diseña la tuya.</span>
+      </Link>
+
       <div className="comunidad-grid">
         <section id="reto" className="stack" aria-label="Reto de la semana">
           {abiertosReto.length ? abiertosReto.map((r) => (
@@ -101,7 +107,7 @@ export default async function Page() {
       </div>
 
       <SubHead title="Ranking global"
-        sub={`Todos los eventos: ${REGLAS.taller} por taller asistido, ${REGLAS.participar} por participar en concurso o HackMeThon, ${REGLAS.fase} por fase y ${REGLAS.podio.slice(1).join(' / ')} por podio. Los retos de la semana suman sus propios puntos.`} />
+        sub={`Todos los eventos: ${REGLAS.taller} por taller asistido, ${REGLAS.participar} por participar en concurso o HackMeThon, ${REGLAS.fase} por fase y ${REGLAS.podio.slice(1).join(' / ')} por podio. Los retos de la semana suman sus propios puntos, y el concurso de casitas del Barrio da 1 por participar y 5 / 3 / 2 por podio en cada categoría.`} />
       <RankingTabla filas={ranking} retos vacio="Se llenará conforme terminen los eventos." />
     </PageShell>
   );

@@ -1477,3 +1477,38 @@ html.embebido .indice-evento { top: 0; }
 .casa-pie { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid var(--rule); padding-top: 12px; }
 .btn--sm { padding: 6px 12px; font-size: 12px; }
 @media (max-width: 560px) { .casa3d { aspect-ratio: 1 / 1; } .casa3d-ayuda { display: none; } .casa3d-sep { flex: 0; } }
+
+/* ── El Barrio: mural, jardín libre, galería y concurso ── */
+.mural { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.mural-lienzo { width: min(100%, 256px); aspect-ratio: 1; image-rendering: pixelated; border: 2px solid var(--rule); cursor: crosshair; touch-action: none; }
+.mural-controles { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 180px; }
+.jardin-plano { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); gap: 3px; width: min(100%, 300px); aspect-ratio: 1; background: #1f3a1c; border: 2px solid var(--rule); padding: 4px; }
+.jardin-casa { grid-column: 1 / 5; grid-row: 1 / 5; display: grid; place-items: center; background: repeating-linear-gradient(45deg, #3a2440 0 6px, #2e1c34 6px 12px); border: 1px solid var(--phos-dim); color: var(--phos-soft); font: 700 12px var(--f-pixel); text-transform: uppercase; }
+.jardin-buzon { grid-column: 1; grid-row: 6; display: grid; place-items: center; background: rgba(0, 0, 0, 0.25); }
+.jardin-buzon .casa-mini { width: 100%; height: 100%; background: none; }
+.jardin-hueco { display: grid; place-items: center; padding: 0; background: rgba(61, 220, 151, 0.08); border: 1px dashed rgba(61, 220, 151, 0.45); cursor: pointer; min-width: 0; min-height: 0; }
+.jardin-hueco:hover, .jardin-hueco:focus-visible { background: rgba(250, 57, 186, 0.2); border-style: solid; border-color: var(--phos); }
+.jardin-hueco .casa-mini { width: 100%; height: 100%; background: none; }
+.jardin-calle { font-size: 11px; color: var(--phos-dim); }
+.casa-mini--pasto { display: block; width: 64px; height: 24px; background: #2f6b24; }
+.campo-opciones { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.campo-opciones legend { font: var(--f-label); text-transform: uppercase; color: var(--phos-dim); margin-bottom: 6px; }
+.barrio-concurso h2 { margin: 4px 0 8px; }
+.barrio-categorias { list-style: none; padding: 0; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.barrio-galeria { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.barrio-casa { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--rule); background: rgba(10, 7, 12, 0.55); color: inherit; text-decoration: none; height: 100%; }
+.barrio-casa:hover, .barrio-casa:focus-visible { border-color: var(--phos); box-shadow: 0 0 0 1px var(--phos); }
+.fachada { width: 100%; height: auto; image-rendering: pixelated; display: block; }
+.barrio-casa-pie { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.barrio-premio { font: 600 12px var(--f-mono); color: #ffd166; }
+.barrio-voto { font: 600 12px var(--f-mono); color: var(--phos-hi); }
+.barrio-cta { font: 600 12px var(--f-mono); color: var(--phos); }
+.barrio-podios { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.barrio-podio ol { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-direction: column; gap: 8px; }
+.barrio-podio li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.barrio-medalla { font-size: 20px; }
+.barrio-dueno { display: flex; gap: 12px; align-items: center; }
+.barrio-dueno > div { display: flex; flex-direction: column; gap: 2px; }
+.votar-lista { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 10px; }
+.votar-lista li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(0, 0, 0, 0.2); }
+.votar-lista li > div { display: flex; flex-direction: column; gap: 2px; }
