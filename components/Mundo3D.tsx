@@ -55,7 +55,19 @@ const FARO_PIEZAS: [number, number, number, number, 'torre' | 'balcon' | 'barand
   [0.3, 0.0, 16.65, 17.05, 'remate'],
 ];
 const FARO_R_MAX = 4.4;
-const FARO_TOPE = Math.max(...FARO_PIEZAS.map((p) => p[3]));
+// Las piezas en arreglos planos (el ciclo por pixel no desarma tuplas): radio = P + Q·z, de z0 a z1, radio máximo RM.
+const NP = FARO_PIEZAS.length;
+const PZ_Q = FARO_PIEZAS.map(([r0, r1, z0, z1]) => (r1 - r0) / (z1 - z0));
+const PZ_P = FARO_PIEZAS.map(([r0, , z0], i) => r0 - PZ_Q[i] * z0);
+const PZ_Z0 = FARO_PIEZAS.map((p) => p[2]), PZ_Z1 = FARO_PIEZAS.map((p) => p[3]);
+const PZ_RM = FARO_PIEZAS.map((p) => Math.max(p[0], p[1]));
+const PZ_TIPO = FARO_PIEZAS.map((p) => p[4]);
+/** Ventanitas de la torre: [ángulo, altura]. */
+const VENTANAS = [[0, 3.2], [Math.PI, 3.2], [-Math.PI / 2, 5.4], [Math.PI / 2, 4.9], [0.9, 7.6], [Math.PI - 0.9, 7.6], [-0.6, 9.8], [Math.PI + 0.6, 9.8], [Math.PI / 2, 11.6]];
+const VEN_A = VENTANAS.map((v) => v[0]), VEN_Z = VENTANAS.map((v) => v[1]);
+const VEN_ZMIN = Math.min(...VEN_Z) - 0.32, VEN_ZMAX = Math.max(...VEN_Z) + 0.32;
+/** Diferencia entre dos ángulos, sin signo y ya envuelta a [0, π]. */
+const difAng = (d: number) => Math.abs(d - Math.PI * 2 * Math.round(d / (Math.PI * 2)));
 /** Seno por tabla (el mar lo pide varias veces por pixel). */
 const SEN = Float32Array.from({ length: 4096 }, (_, i) => Math.sin((i * Math.PI * 2) / 4096));
 const sen = (v: number) => SEN[((v * 651.8986469044033) | 0) & 4095];
@@ -97,6 +109,9 @@ type Sprite = {
   /** Buzón de una casita del Barrio (su usuario está en `usuario`). */
   casa?: boolean;
 };
+/** Listas que se rellenan en cada cuadro (se reutilizan para no crear basura). */
+const delNivel: Sprite[] = [], conLetrero: Sprite[] = [];
+const masLejosPrimero = (a: Sprite, b: Sprite) => b.dist! - a.dist!;
 type Interactivo = { etiqueta: string; accion: () => void } | null;
 type Modo = 'inicio' | 'jugando' | 'pausa' | 'terminal';
 /** Terminal abierta: muestra una página del sitio dentro del mundo. */
@@ -320,7 +335,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     const gotasVidrio = new Uint8Array(4096).map(() => (azar() < 0.018 ? 1 : 0)); // gotas pegadas al vidrio
     let raf = 0;
     let antes = performance.now();
-    let cuadros = 0, sumaMs = 0;
+    let cuadros = 0, sumaMs = 0, nCuadro = 0;
 
     const tipo = (x: number, y: number) => {
       const xi = Math.floor(x), yi = Math.floor(y);
@@ -331,15 +346,20 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       const k = f * f, q = 1 - k, n = dentro ? OSCURO : TORMENTA;
       return (0xff000000 | ((((c >>> 16) & 255) * q + n[2] * k) << 16) | ((((c >>> 8) & 255) * q + n[1] * k) << 8) | ((c & 255) * q + n[0] * k)) >>> 0;
     };
-    /** Color del mar en un punto (tres ondas que se cruzan, crestas y espuma en la orilla). */
-    const mar = (fx: number, fy: number, t: number, d = 0) => {
-      const fino = 1 / (1 + d * 0.12); // de lejos, las ondas finas se promedian (evita bloques)
+    /**
+     * Color del mar en un punto (tres ondas que se cruzan, crestas y espuma en la orilla).
+     * `fino` baja con la distancia: de lejos, las ondas finas se promedian (evita bloques). `celda` es -1 fuera del mapa.
+     */
+    const olas = (fx: number, fy: number, t: number, fino: number, celda: number) => {
       const w = sen(fx * 1.1 + t * 1.1) * (1 - fino) * 1.4 + (sen(fx * 4.3 + t * 2.1) + sen(fy * 3.7 - t * 1.6 + fx * 0.8) + 0.7 * sen((fx - fy) * 6.1 + t * 2.9)) * fino;
       let r = 18 + w * 6, g = 15 + w * 4, b = 40 + w * 11;
       if (w > 1.5) { const k = Math.min(1, (w - 1.5) / 0.9); r += 55 * k; g += 42 * k; b += 70 * k; }
-      const xi = Math.floor(fx), yi = Math.floor(fy);
-      if (xi >= 0 && yi >= 0 && xi < ANCHO && yi < ALTO && ORILLA[yi * ANCHO + xi] && sen(fx * 9 + t * 3) * sen(fy * 9 - t * 2.2) > 0.35) { r = r * 0.4 + 120; g = g * 0.4 + 105; b = b * 0.4 + 150; }
+      if (celda >= 0 && ORILLA[celda] && sen(fx * 9 + t * 3) * sen(fy * 9 - t * 2.2) > 0.35) { r = r * 0.4 + 120; g = g * 0.4 + 105; b = b * 0.4 + 150; }
       return (0xff000000 | (Math.max(0, b) << 16) | (Math.max(0, g) << 8) | Math.max(0, r)) >>> 0;
+    };
+    const mar = (fx: number, fy: number, t: number, d = 0) => {
+      const xi = Math.floor(fx), yi = Math.floor(fy);
+      return olas(fx, fy, t, 1 / (1 + d * 0.12), xi < 0 || yi < 0 || xi >= ANCHO || yi >= ALTO ? -1 : yi * ANCHO + xi);
     };
     /** El islote visto en un punto del suelo (mar, roca, muelle o el techo del faro). */
     const suelo = (fx: number, fy: number, t: number, tex: Texturas, d: number) => {
@@ -350,16 +370,14 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       const pc = tp === 8 ? PISO_CASA[Math.floor(fy) * ANCHO + Math.floor(fx)] : 0;
       return (pc ? TEX_SUELOS[pc]! : tex.suelos[SUELO_CHAR[tp]])[ty * T + tx];
     };
+    // Cielo panorámico: la columna de la textura depende solo de x (una vez por cuadro) y la fila solo de y.
+    const brA = new Float64Array(4), brD = new Float64Array(4), brM = new Float64Array(4), brS = new Float64Array(4);
     const cieloU = new Int32Array(W);
-    let cieloNubes = NaN, cieloAng = NaN;
-    const cieloEn = (x: number, y: number, hz: number, tex: Texturas, nubes: number) => {
-      const v = Math.min(CIELO_H - 1, Math.max(0, (((y - hz + H * 0.95) / (H * 0.95)) * CIELO_H) | 0));
-      if (cieloNubes !== nubes || cieloAng !== s.ang) { // la columna del cielo depende solo de x: una vez por cuadro
-        cieloNubes = nubes; cieloAng = s.ang;
-        for (let i = 0; i < W; i++) cieloU[i] = ((((((s.ang + angCol[i]) / (Math.PI * 2)) * CIELO_W + nubes) % CIELO_W) + CIELO_W) % CIELO_W) | 0;
-      }
-      return tex.cielo[v * CIELO_W + cieloU[x]];
+    const prepararCielo = (nubes: number) => {
+      for (let i = 0; i < W; i++) cieloU[i] = ((((((s.ang + angCol[i]) / (Math.PI * 2)) * CIELO_W + nubes) % CIELO_W) + CIELO_W) % CIELO_W) | 0;
     };
+    /** Índice donde empieza, en la textura del cielo, la fila que toca a la fila y de la pantalla. */
+    const filaCielo = (y: number, hz: number) => Math.min(CIELO_H - 1, Math.max(0, (((y - hz + H * 0.95) / (H * 0.95)) * CIELO_H) | 0)) * CIELO_W;
 
     /** El visitante es un círculo; se revisa contra la geometría real (círculos en la linterna, celdas en el islote). */
     const RADIO = 0.2;
@@ -438,29 +456,33 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     const dibujarLinterna = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, tex: Texturas, t: number, nubes: number) => {
       const rdx0 = dirX - planeX, rdy0 = dirY - planeY, rdx1 = dirX + planeX, rdy1 = dirY + planeY;
       const escalaAbajo = OJO_LINTERNA / 0.5;
+      const RV2 = R_VIDRIO * R_VIDRIO, RG2 = R_GALERIA * R_GALERIA, RGB2 = (R_GALERIA - 0.12) * (R_GALERIA - 0.12);
       for (let y = 0; y < H; y++) {
         const p = y - hz, fila = y * W;
-        if (p === 0) { for (let x = 0; x < W; x++) { buf[fila + x] = cieloEn(x, y, hz, tex, nubes); cielo[fila + x] = 1; afuera[fila + x] = 1; } continue; }
+        const fc = filaCielo(y, hz), sky = tex.cielo;
+        if (p === 0) { for (let x = 0; x < W; x++) { buf[fila + x] = sky[fc + cieloU[x]]; cielo[fila + x] = 1; afuera[fila + x] = 1; } continue; }
         const d = (0.5 * H) / Math.abs(p);
         const sx = (d * (rdx1 - rdx0)) / W, sy = (d * (rdy1 - rdy0)) / W;
         let fx = s.x + d * rdx0, fy = s.y + d * rdy0;
+        // La distancia es la misma en toda la fila: la bruma de cada superficie se calcula una vez.
+        const d0 = d * escalaAbajo;
+        if (p < 0) bruma(d * 1.4, true, brD); else { bruma(d * 1.2, true, brD); bruma(d, false, brA); bruma(d0 * 0.5, false, brM); }
+        const bordeGaleria = p > 0 ? mezcla(0xff2a2236, brA) : 0;
         for (let x = 0; x < W; x++, fx += sx, fy += sy) {
-          const r = Math.hypot(fx - CX, fy - CY);
-          const tx = ((fx - Math.floor(fx)) * T) & 63, ty = ((fy - Math.floor(fy)) * T) & 63;
-          cielo[fila + x] = 0; afuera[fila + x] = 0;
+          const ex = fx - CX, ey = fy - CY, r2 = ex * ex + ey * ey, i = fila + x;
           if (p < 0) {
-            if (r < R_VIDRIO) buf[fila + x] = niebla(tex.cupula[ty * T + tx], d * 1.4, true);
-            else { buf[fila + x] = cieloEn(x, y, hz, tex, nubes); cielo[fila + x] = 1; afuera[fila + x] = 1; }
-          } else if (r < R_VIDRIO) {
-            buf[fila + x] = niebla(tex.rejilla[ty * T + tx], d * 1.2, true);
-          } else if (r < R_GALERIA) {
-            buf[fila + x] = niebla(tex.galeria[ty * T + tx], d, false); afuera[fila + x] = 1;
-            if (r > R_GALERIA - 0.12) buf[fila + x] = niebla(0xff2a2236, d, false); // borde de la galería
+            if (r2 < RV2) { buf[i] = mezcla(tex.cupula[(((fy - Math.floor(fy)) * T) & 63) * T + (((fx - Math.floor(fx)) * T) & 63)], brD); cielo[i] = 0; afuera[i] = 0; }
+            else { buf[i] = sky[fc + cieloU[x]]; cielo[i] = 1; afuera[i] = 1; }
+          } else if (r2 < RV2) {
+            buf[i] = mezcla(tex.rejilla[(((fy - Math.floor(fy)) * T) & 63) * T + (((fx - Math.floor(fx)) * T) & 63)], brD); cielo[i] = 0; afuera[i] = 0;
+          } else if (r2 < RG2) {
+            // Galería (y su borde)
+            buf[i] = r2 > RGB2 ? bordeGaleria : mezcla(tex.galeria[(((fy - Math.floor(fy)) * T) & 63) * T + (((fx - Math.floor(fx)) * T) & 63)], brA);
+            cielo[i] = 0; afuera[i] = 1;
           } else {
             // El islote y el mar, muy abajo
-            const d0 = d * escalaAbajo;
             const gx = s.x + (fx - s.x) * escalaAbajo, gy = s.y + (fy - s.y) * escalaAbajo;
-            buf[fila + x] = niebla(suelo(gx, gy, t, tex, d0), d0 * 0.5, false); afuera[fila + x] = 1;
+            buf[i] = mezcla(suelo(gx, gy, t, tex, d0), brM); cielo[i] = 0; afuera[i] = 1;
           }
         }
       }
@@ -483,11 +505,12 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         const alto = H / tB, base = hz + alto / 2, tope = base - alto * 0.42;
         const ang = Math.atan2(oy + ry * tB, ox + rx * tB);
         const poste = ((ang / (Math.PI * 2)) * 72 + 72) % 1 < 0.18;
+        const cB = niebla(0xff4a3a5a, tB, false);
         for (let y = Math.max(0, tope | 0); y <= Math.min(H - 1, base | 0); y++) {
           const u = (base - y) / alto;
           if (!(poste || u > 0.36 || (u > 0.18 && u < 0.22))) continue;
           const k = y * W + x;
-          buf[k] = niebla(0xff4a3a5a, tB, false); afuera[k] = 0; cielo[k] = 0; prof[k] = tB;
+          buf[k] = cB; afuera[k] = 0; cielo[k] = 0; prof[k] = tB;
         }
       }
     };
@@ -532,36 +555,15 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     };
 
     // ── Islote: piso/mar/cielo y muros por celdas
-    const brA = new Float64Array(4), brD = new Float64Array(4), brM = new Float64Array(4);
+    const suelosTp: Tex[] = [];
     const dibujarIsla = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, tex: Texturas, t: number, nubes: number) => {
       const adentroFaro = tipo(s.x, s.y) === 1;
       const R = recursos.current!;
-      const suelosTp = SUELO_CHAR.map((c) => tex.suelos[c]); // por tipo de celda (no buscar por letra en cada pixel)
+      const sky = tex.cielo;
+      for (let i = 0; i < SUELO_CHAR.length; i++) suelosTp[i] = tex.suelos[SUELO_CHAR[i]]; // por tipo de celda (no buscar por letra en cada pixel)
+      // Primero los muros (por columna); después el piso y el cielo rellenan lo que quedó libre, sin calcular lo tapado.
+      const afueraMuro = adentroFaro ? 0 : 1;
       const rdx0 = dirX - planeX, rdy0 = dirY - planeY, rdx1 = dirX + planeX, rdy1 = dirY + planeY;
-      for (let y = 0; y < H; y++) {
-        const p = y - hz, fila = y * W;
-        if (p === 0) { for (let x = 0; x < W; x++) { buf[fila + x] = niebla(0, 99, false); cielo[fila + x] = 0; afuera[fila + x] = 1; } continue; }
-        const d = (0.5 * H) / Math.abs(p);
-        const sx = (d * (rdx1 - rdx0)) / W, sy = (d * (rdy1 - rdy0)) / W;
-        let fx = s.x + d * rdx0, fy = s.y + d * rdy0;
-        bruma(d, false, brA); bruma(d, true, brD); // la distancia es la misma en toda la fila
-        for (let x = 0; x < W; x++, fx += sx, fy += sy) {
-          const xi = Math.floor(fx), yi = Math.floor(fy), i = fila + x;
-          const tp = xi < 0 || yi < 0 || xi >= ANCHO || yi >= ALTO ? 0 : TIPO[yi * ANCHO + xi];
-          cielo[i] = 0; afuera[i] = tp === 1 ? 0 : 1;
-          if (p < 0) {
-            if (tp === 1 || tp === 4) {
-              const tx = ((fx - xi) * T) & 63, ty = ((fy - yi) * T) & 63;
-              buf[i] = mezcla(tex.techo[ty * T + tx], brD); afuera[i] = 0;
-            } else { buf[i] = cieloEn(x, y, hz, tex, nubes); cielo[i] = 1; }
-          } else if (tp === 0 || tp === 4) buf[i] = mezcla(mar(fx, fy, t, d), brA);
-          else {
-            const tx = ((fx - xi) * T) & 63, ty = ((fy - yi) * T) & 63;
-            const pc = tp === 8 ? PISO_CASA[yi * ANCHO + xi] : 0;
-            buf[i] = mezcla((pc ? TEX_SUELOS[pc]! : suelosTp[tp])[ty * T + tx], tp === 1 ? brD : brA);
-          }
-        }
-      }
       for (let x = 0; x < W; x++) {
         const cam = (2 * x) / W - 1;
         const rx = dirX + planeX * cam, ry = dirY + planeY * cam;
@@ -621,11 +623,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
             if (alta && u > h - BANDA) {
               // La linterna encendida: no le afecta la bruma (se ve de lejos)
               c = tex.linternaEncendida[Math.min(63, (((h - u) / BANDA) * T) | 0) * T + tx];
-              if (u > h - BANDA * 0.9 && u < h - BANDA * 0.16) { buf[k] = c; cielo[k] = 0; afuera[k] = 0; continue; }
+              if (u > h - BANDA * 0.9 && u < h - BANDA * 0.16) { buf[k] = c; cielo[k] = 0; afuera[k] = 0; prof[k] = perp; continue; }
             } else if (pilar && remate && u > h - 1) {
               // Remate del pilar con el número de la edición (brilla: no le afecta la bruma)
               c = remate[((((h - u) * T) | 0) & 63) * T + tx];
-              buf[k] = ld === 1 ? mult(c, 0.85) : c; cielo[k] = 0; afuera[k] = 0; continue;
+              buf[k] = ld === 1 ? mult(c, 0.85) : c; cielo[k] = 0; afuera[k] = 0; prof[k] = perp; continue;
             } else {
               // Casita: el frente (sur) lleva puerta y ventana; atrás y los costados, su propia textura.
               if (cara) {
@@ -634,7 +636,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
                 c = cara.tex[fila * T + colCara];
                 if (c >>> 24 === 0) continue; // techo a dos aguas y huecos del barandal: se ve lo de atrás
                 if (ld === 1) c = mult(c, 0.86);
-                buf[k] = mezcla(c, brM); cielo[k] = 0; prof[k] = perp;
+                buf[k] = mezcla(c, brM); cielo[k] = 0; afuera[k] = 1; prof[k] = perp;
                 continue;
               }
               const tt = alta && u > 1 ? tex.paredes.F : ttMuro;
@@ -643,7 +645,38 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
             }
             if (ld === 1) c = mult(c, 0.74);
             buf[k] = mezcla(fm === 1 ? c : mult(c, fm), brM);
-            cielo[k] = 0; prof[k] = perp; if (adentroFaro) afuera[k] = 0;
+            cielo[k] = 0; prof[k] = perp; afuera[k] = afueraMuro;
+          }
+        }
+      }
+      // Piso, mar, techo del faro y cielo: solo donde no quedó un muro (los muros ya dejaron su profundidad en prof).
+      const horizonte = niebla(0, 99, false);
+      for (let y = 0; y < H; y++) {
+        const p = y - hz, fila = y * W;
+        if (p === 0) { for (let i = fila; i < fila + W; i++) if (prof[i] === Infinity) { buf[i] = horizonte; cielo[i] = 0; afuera[i] = 1; } continue; }
+        const d = (0.5 * H) / Math.abs(p);
+        const sx = (d * (rdx1 - rdx0)) / W, sy = (d * (rdy1 - rdy0)) / W;
+        let fx = s.x + d * rdx0, fy = s.y + d * rdy0;
+        bruma(d, false, brA); bruma(d, true, brD); // la distancia es la misma en toda la fila
+        const fc = p < 0 ? filaCielo(y, hz) : 0;
+        const fino = 1 / (1 + d * 0.12);
+        for (let x = 0; x < W; x++, fx += sx, fy += sy) {
+          const i = fila + x;
+          if (prof[i] !== Infinity) continue; // ahí hay un muro
+          const xi = Math.floor(fx), yi = Math.floor(fy);
+          const celda = xi < 0 || yi < 0 || xi >= ANCHO || yi >= ALTO ? -1 : yi * ANCHO + xi;
+          const tp = celda < 0 ? 0 : TIPO[celda];
+          cielo[i] = 0; afuera[i] = tp === 1 ? 0 : 1;
+          if (p < 0) {
+            if (tp === 1 || tp === 4) {
+              const tx = ((fx - xi) * T) & 63, ty = ((fy - yi) * T) & 63;
+              buf[i] = mezcla(tex.techo[ty * T + tx], brD); afuera[i] = 0;
+            } else { buf[i] = sky[fc + cieloU[x]]; cielo[i] = 1; }
+          } else if (tp === 0 || tp === 4) buf[i] = mezcla(olas(fx, fy, t, fino, celda), brA);
+          else {
+            const tx = ((fx - xi) * T) & 63, ty = ((fy - yi) * T) & 63;
+            const pc = tp === 8 ? PISO_CASA[celda] : 0;
+            buf[i] = mezcla((pc ? TEX_SUELOS[pc]! : suelosTp[tp])[ty * T + tx], tp === 1 ? brD : brA);
           }
         }
       }
@@ -658,11 +691,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
      */
     const luzHaz = new Float32Array(W * H);
     const dibujarHaz = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, haz: number) => {
-      luzHaz.fill(0);
       const inv = 1 / (planeX * dirY - dirX * planeY);
-      let algo = false;
-      for (const ang of [haz, haz + Math.PI]) {
-        const ux = Math.cos(ang), uy = Math.sin(ang);
+      // Rectángulo de pantalla que tocó la luz: solo ahí se aplica y se limpia (el resto del búfer sigue en cero).
+      let bx0 = W, bx1 = 0, by0 = H, by1 = 0;
+      for (let n = 0; n < 2; n++) {
+        const ang = haz + n * Math.PI, ux = Math.cos(ang), uy = Math.sin(ang);
         for (let d = 1.7; d < 48; d += 0.5) {
           const px = CX + ux * d - s.x, py = CY + uy * d - s.y, z = FARO_LUZ_Z - d * 0.035; // baja apenas hacia el horizonte
           const tX = inv * (dirY * px - dirX * py), tY = inv * (-planeY * px + planeX * py);
@@ -671,24 +704,41 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
           const r = Math.min(48 * E, ((0.25 + d * 0.11) * H) / tY);
           if (sx + r < 0 || sx - r >= W || sy + r < 0 || sy - r >= H) continue;
           const fuerza = 0.2 * Math.exp(-d / 26) * Math.min(1, (6 * E) / Math.max(1, r)); // los discos grandes (de cerca) suman menos por pixel
-          for (let y = Math.max(0, (sy - r) | 0); y < Math.min(H, sy + r); y++) for (let x = Math.max(0, (sx - r) | 0); x < Math.min(W, sx + r); x++) {
-            const k = y * W + x;
-            if (prof[k] < tY) continue; // por pixel: un peñasco bajo no tapa un haz que pasa por arriba
-            const q = 1 - Math.hypot(x - sx, y - sy) / r;
-            if (q > 0) { luzHaz[k] += fuerza * q * q; algo = true; }
+          const x0 = Math.max(0, (sx - r) | 0), x1 = Math.min(W, Math.ceil(sx + r)), y0 = Math.max(0, (sy - r) | 0), y1 = Math.min(H, Math.ceil(sy + r));
+          if (x0 < bx0) bx0 = x0; if (x1 > bx1) bx1 = x1; if (y0 < by0) by0 = y0; if (y1 > by1) by1 = y1;
+          const r2 = r * r, ir = 1 / r;
+          for (let y = y0; y < y1; y++) {
+            const dy = y - sy, dy2 = dy * dy, fila = y * W;
+            if (dy2 >= r2) continue;
+            for (let x = x0; x < x1; x++) {
+              const dx = x - sx, q2 = dx * dx + dy2;
+              if (q2 >= r2) continue;
+              const k = fila + x;
+              if (prof[k] < tY) continue; // por pixel: un peñasco bajo no tapa un haz que pasa por arriba
+              const q = 1 - Math.sqrt(q2) * ir;
+              luzHaz[k] += fuerza * q * q;
+            }
           }
         }
       }
-      if (!algo) return;
-      for (let i = 0; i < W * H; i++) {
-        const f = Math.min(0.85, luzHaz[i]);
+      for (let y = by0; y < by1; y++) for (let i = y * W + bx0, fin = y * W + bx1; i < fin; i++) {
+        const l = luzHaz[i];
+        if (l === 0) continue;
+        luzHaz[i] = 0;
+        const f = l > 0.85 ? 0.85 : l;
         if (f < 0.005) continue;
         const c = buf[i];
         buf[i] = (0xff000000 | (Math.min(255, ((c >>> 16) & 255) + 170 * f) << 16) | (Math.min(255, ((c >>> 8) & 255) + 225 * f) << 8) | Math.min(255, (c & 255) + 255 * f)) >>> 0;
       }
     };
 
-    /** El faro completo desde afuera: torre cónica a franjas, balcón con barandal, linterna encendida y cúpula roja. */
+    /**
+     * El faro completo desde afuera: torre cónica a franjas, balcón con barandal, linterna encendida y cúpula roja.
+     * Es lo más caro de dibujar (un rayo contra conos por pixel), así que por columna se calcula antes en qué filas
+     * puede aparecer cada pieza, y dentro del ciclo por pixel no se crea ningún objeto.
+     */
+    const pzY0 = new Int32Array(NP), pzY1 = new Int32Array(NP), pzA = new Float64Array(NP), pzC = new Float64Array(NP);
+    const brF = new Float64Array(4);
     const dibujarFaro = (hz: number, dirX: number, dirY: number, planeX: number, planeY: number, t: number) => {
       const ox = s.x - CX, oy = s.y - CY, c0 = ox * ox + oy * oy;
       const haz = t * 0.8;
@@ -698,75 +748,94 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         const a = rx * rx + ry * ry, b = ox * rx + oy * ry;
         if (c0 - (b * b) / a > FARO_R_MAX * FARO_R_MAX + 0.01 || b > 0 && c0 > FARO_R_MAX * FARO_R_MAX) continue; // el rayo no pasa por el faro
         const ra = Math.sqrt(a);
+        // Filas que puede cubrir cada pieza en esta columna: el rayo cruza su cilindro entre tin y tout, y la pieza va de z0 a z1.
+        let yDesde = H, yHasta = -1, tCerca = Infinity;
+        for (let i = 0; i < NP; i++) {
+          pzY0[i] = 1; pzY1[i] = 0;
+          const rm2 = PZ_RM[i] * PZ_RM[i], dc = b * b - a * (c0 - rm2);
+          if (dc <= 0) continue;
+          const sq = Math.sqrt(dc), tout = (-b + sq) / a;
+          if (tout <= 0.05) continue;
+          const tin = c0 <= rm2 ? 0.05 : Math.max(0.05, (-b - sq) / a);
+          const za = PZ_Z0[i] - 0.5, zb = PZ_Z1[i] - 0.5; // la altura del rayo es 0.5 + m·t
+          const mMax = zb > 0 ? zb / tin : zb / tout, mMin = za > 0 ? za / tout : za / tin;
+          const y0 = Math.max(0, Math.floor(hz - mMax * H) - 1), y1 = Math.min(H - 1, Math.ceil(hz - mMin * H) + 1);
+          if (y0 > y1) continue;
+          pzY0[i] = y0; pzY1[i] = y1; pzA[i] = PZ_P[i] + 0.5 * PZ_Q[i]; pzC[i] = c0 - pzA[i] * pzA[i];
+          if (y0 < yDesde) yDesde = y0;
+          if (y1 > yHasta) yHasta = y1;
+          if (tin < tCerca) tCerca = tin;
+        }
         let base = Infinity;
-        // Solo las filas que el faro puede cubrir en esta columna (desde donde el rayo entra a su cilindro).
-        const dc = b * b - a * (c0 - FARO_R_MAX * FARO_R_MAX);
-        const tEntra = c0 <= FARO_R_MAX * FARO_R_MAX || dc <= 0 ? 0.05 : Math.max(0.05, (-b - Math.sqrt(dc)) / a);
-        const yDesde = Math.max(0, Math.floor(hz - ((FARO_TOPE - 0.5) * H) / tEntra) - 1), yHasta = Math.min(H, Math.ceil(hz + (0.5 * H) / tEntra) + 2);
-        for (let y = yDesde; y < yHasta; y++) {
+        for (let y = yDesde; y <= yHasta; y++) {
+          const k = y * W + x;
+          if (prof[k] <= tCerca) continue; // ya hay algo más cerca que cualquier punto del faro
           const m = -(y - hz) / H; // la altura del rayo crece m por cada unidad de distancia
           let mejorT = Infinity, pieza = -1;
-          for (let i = 0; i < FARO_PIEZAS.length; i++) {
-            const [r0, r1, z0, z1] = FARO_PIEZAS[i];
-            const Q = (r1 - r0) / (z1 - z0), P = r0 - Q * z0;
-            const A = P + 0.5 * Q, B = Q * m;
-            const qa = a - B * B, qb = 2 * (b - A * B), qc = c0 - A * A;
+          for (let i = 0; i < NP; i++) {
+            if (y < pzY0[i] || y > pzY1[i]) continue;
+            const A = pzA[i], B = PZ_Q[i] * m;
+            const qa = a - B * B, qb = 2 * (b - A * B), qc = pzC[i];
             // Las dos soluciones (en un cono visto desde abajo, la "cercana" de la fórmula no siempre es la primera): la menor válida.
             let t1: number, t2: number;
             if (Math.abs(qa) < 1e-9) { if (Math.abs(qb) < 1e-9) continue; t1 = t2 = -qc / qb; }
             else { const disc = qb * qb - 4 * qa * qc; if (disc < 0) continue; const sq = Math.sqrt(disc); t1 = (-qb - sq) / (2 * qa); t2 = (-qb + sq) / (2 * qa); if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; } }
-            for (const tt of [t1, t2]) {
+            for (let n = 0, tt = t1; n < 2; n++, tt = t2) {
               if (!(tt > 0.05) || tt >= mejorT) continue;
               const z = 0.5 + m * tt;
-              if (z < z0 || z > z1 || A + B * tt < 0) continue;
-              if (FARO_PIEZAS[i][4] === 'barandal') { // entre barrotes se ve lo de atrás (la linterna)
-                const an = Math.atan2(oy + ry * tt, ox + rx * tt), v = (z - z0) / (z1 - z0);
+              if (z < PZ_Z0[i] || z > PZ_Z1[i] || A + B * tt < 0) continue;
+              if (PZ_TIPO[i] === 'barandal') { // entre barrotes se ve lo de atrás (la linterna)
+                const an = Math.atan2(oy + ry * tt, ox + rx * tt), v = (z - PZ_Z0[i]) / (PZ_Z1[i] - PZ_Z0[i]);
                 if (!(((an / (Math.PI * 2)) * 40 + 40) % 1 < 0.16 || v > 0.86 || Math.abs(v - 0.45) < 0.07)) continue;
               }
               mejorT = tt; pieza = i; break;
             }
           }
           if (pieza < 0) continue;
-          const k = y * W + x;
           if (mejorT >= prof[k]) continue; // algo más cerca (una roca, un pilar)
           const px = ox + rx * mejorT, py = oy + ry * mejorT, z = 0.5 + m * mejorT;
           const ang = Math.atan2(py, px);
-          const [, , pz0, pz1, tipoP] = FARO_PIEZAS[pieza];
-          const v = (z - pz0) / (pz1 - pz0); // 0 abajo · 1 arriba de la pieza
+          const tipoP = PZ_TIPO[pieza];
           // Sombreado de cilindro: más claro de frente, más oscuro en los bordes.
-          const rr = Math.hypot(px, py) || 1;
+          const rr = Math.sqrt(px * px + py * py) || 1;
           const lam = Math.max(0, -(px * rx + py * ry) / (rr * ra));
           const luz = 0.38 + 0.62 * lam;
           let c: number;
           if (tipoP === 'torre') {
-            const u = ((ang / (Math.PI * 2)) * 48 + 48) % 1; // para detalles alrededor
-            const puerta = Math.abs(Math.atan2(Math.sin(ang - Math.PI / 2), Math.cos(ang - Math.PI / 2))) < 0.24 && z < 1.7;
+            const puerta = z < 1.7 && difAng(ang - Math.PI / 2) < 0.24;
             // Ventanitas: marco oscuro y vidrio con luz cálida.
             let ventana = 0; // 0 nada · 1 marco · 2 vidrio
-            for (const [va, vz] of [[0, 3.2], [Math.PI, 3.2], [-Math.PI / 2, 5.4], [Math.PI / 2, 4.9], [0.9, 7.6], [Math.PI - 0.9, 7.6], [-0.6, 9.8], [Math.PI + 0.6, 9.8], [Math.PI / 2, 11.6]] as const) {
-              const da = Math.abs(Math.atan2(Math.sin(ang - va), Math.cos(ang - va))), dz = Math.abs(z - vz);
-              if (da < 0.075 && dz < 0.32) ventana = Math.max(ventana, da < 0.05 && dz < 0.24 ? 2 : 1);
+            if (z > VEN_ZMIN && z < VEN_ZMAX) for (let j = 0; j < VEN_Z.length; j++) {
+              const dz = Math.abs(z - VEN_Z[j]);
+              if (dz >= 0.32) continue;
+              const da = difAng(ang - VEN_A[j]);
+              if (da < 0.075) ventana = Math.max(ventana, da < 0.05 && dz < 0.24 ? 2 : 1);
             }
-            if (puerta) c = z > 1.55 ? RGB(60 * luz, 56 * luz, 66 * luz) : RGB(14, 10, 18);
-            else if (ventana === 2) c = RGB(255, 205, 120);
-            else if (ventana === 1) c = RGB(22, 18, 26);
+            if (puerta) c = z > 1.55 ? RGB(60 * luz, 56 * luz, 66 * luz) : 0xff120a0e;
+            else if (ventana === 2) c = 0xff78cdff;
+            else if (ventana === 1) c = 0xff1a1216;
             else if (z < 0.55) c = RGB(92 * luz, 86 * luz, 104 * luz); // basamento de piedra
             else {
               const roja = Math.floor((z - 0.55) / FRANJA) % 2 === 0;
               let r = roja ? 205 : 236, g = roja ? 38 : 230, bb = roja ? 52 : 236;
+              const u = ((ang / (Math.PI * 2)) * 48 + 48) % 1; // para detalles alrededor
               if ((((z - 0.55) * 4) % 1) < 0.07 || (u < 0.04 && Math.floor(z * 4) % 2)) { r *= 0.82; g *= 0.82; bb *= 0.82; } // juntas
               c = RGB(r * luz, g * luz, bb * luz);
             }
           } else if (tipoP === 'balcon') c = RGB(34 * luz + 8, 30 * luz + 8, 40 * luz + 10);
           else if (tipoP === 'barandal') {
-            c = RGB(28, 24, 34); // barrotes y pasamanos (los huecos ya se descartaron arriba)
+            c = 0xff22181c; // barrotes y pasamanos (los huecos ya se descartaron arriba)
           } else if (tipoP === 'linterna') {
+            const v = (z - PZ_Z0[pieza]) / (PZ_Z1[pieza] - PZ_Z0[pieza]); // 0 abajo · 1 arriba de la pieza
             const montante = ((ang / (Math.PI * 2)) * 8 + 8) % 1 < 0.08 || v < 0.07 || v > 0.93;
-            const brillo = 0.75 + 0.25 * Math.max(0, Math.cos(ang - haz)) ** 4;
-            c = montante ? RGB(30, 26, 36) : RGB(255 * brillo, 236 * brillo, 170 * brillo);
-            if (!montante) { buf[k] = c; prof[k] = mejorT; cielo[k] = 0; afuera[k] = 0; continue; } // la luz no se apaga con la bruma
+            if (!montante) { // la luz no se apaga con la bruma
+              const co = Math.max(0, Math.cos(ang - haz)), brillo = 0.75 + 0.25 * co * co * co * co;
+              buf[k] = RGB(255 * brillo, 236 * brillo, 170 * brillo); prof[k] = mejorT; cielo[k] = 0; afuera[k] = 0; continue;
+            }
+            c = 0xff241a1e;
           } else c = RGB(196 * luz, 34 * luz, 46 * luz); // cúpula y remate, rojos
-          buf[k] = niebla(c, mejorT * 0.45, false); prof[k] = mejorT; cielo[k] = 0;
+          bruma(mejorT * 0.45, false, brF);
+          buf[k] = mezcla(c, brF); prof[k] = mejorT; cielo[k] = 0;
           if (z < 1) base = Math.min(base, mejorT);
         }
         if (base < zbuf[x]) zbuf[x] = base; // tapa a los objetos que quedan detrás
@@ -816,14 +885,18 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         ctx.restore(); ctx.globalAlpha = 1;
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const lista = R.sprites.filter((sp) => sp.nivel === s.nivel && (sp.objeto || sp.usuario));
-      lista.sort((a, b) => b.dist! - a.dist!);
+      // delNivel ya viene ordenada de lejos a cerca (la dejó dibujar): de ahí salen los que llevan letrero.
+      const lista = conLetrero;
+      lista.length = 0;
+      for (const sp of delNivel) if (sp.objeto || sp.usuario) lista.push(sp);
       // Solo una ficha abierta a la vez: la del objeto con información más cercano que tengas enfrente.
-      const fichaDe = [...lista].reverse().find((sp) => {
-        if (!sp.objeto?.info || !sp.objeto.lejos && sp.objeto.lejos !== undefined) return false;
+      let fichaDe: string | undefined;
+      for (let i = lista.length - 1; i >= 0 && fichaDe === undefined; i--) {
+        const sp = lista[i];
+        if (!sp.objeto?.info || !sp.objeto.lejos && sp.objeto.lejos !== undefined) continue;
         const ox = sp.x - s.x, oy = sp.y - s.y, d = Math.hypot(ox, oy);
-        return d < FICHA_CERCA && (ox * dirX + oy * dirY) / (d || 1) > 0.55;
-      })?.id;
+        if (d < FICHA_CERCA && (ox * dirX + oy * dirY) / (d || 1) > 0.55) fichaDe = sp.id;
+      }
       for (const sp of lista) {
         const ox = sp.x - s.x, oy = sp.y - s.y;
         const tX = inv * (dirY * ox - dirX * oy), tY = inv * (-planeY * ox + planeX * oy);
@@ -909,6 +982,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
       ctx.globalAlpha = 1;
     };
 
+    // Medición por tramos del cuadro (solo la usa el banco de pruebas): mundo, halos, sprites, vidrios/haz, clima, imagen, letreros.
+    const TRAMOS = ['mundo', 'halos', 'sprites', 'haz', 'clima', 'imagen', 'letreros'];
+    const tramos = new Float64Array(TRAMOS.length);
+    let midiendo = false, tMarca = 0;
+    const marca = (i: number) => { if (!midiendo) return; const ahora = performance.now(); if (i > 0) tramos[i - 1] += ahora - tMarca; tMarca = ahora; };
     const dibujar = () => {
       const R = recursos.current;
       if (!R) return;
@@ -922,11 +1000,14 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
 
       let adentro = false;
       const balcon = s.nivel === 'linterna' && enBalcon(s.x, s.y);
+      marca(0);
       prof.fill(Infinity);
+      prepararCielo(nubes);
       if (s.nivel === 'linterna') dibujarLinterna(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
       else adentro = dibujarIsla(hz, dirX, dirY, planeX, planeY, tex, t, nubes);
       adentroFaroAhora = adentro;
 
+      marca(1);
       // ── Haz del faro. En la linterna (estás junto a la lámpara): franja que gira en el cielo. En el islote: ver dibujarHaz.
       if (s.nivel === 'linterna') for (let x = 0; x < W; x++) {
         const a = s.ang + angCol[x];
@@ -953,22 +1034,26 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
           const dh = Math.min(Math.abs(Math.atan2(Math.sin(hacia - haz), Math.cos(hacia - haz))), Math.abs(Math.atan2(Math.sin(hacia - haz - Math.PI), Math.cos(hacia - haz - Math.PI))));
           const fuerza = 0.35 + 0.65 * Math.max(0, 1 - dh / 0.5) ** 2;
           const rad = (H / tY) * (2.2 + 2.5 * fuerza);
+          const rad2 = rad * rad;
           for (let y = Math.max(0, (syp - rad) | 0); y < Math.min(H, syp + rad); y++) for (let x = Math.max(0, (sxp - rad) | 0); x < Math.min(W, sxp + rad); x++) {
-            const q = 1 - Math.hypot(x - sxp, y - syp) / rad;
-            if (q <= 0) continue;
+            const q2 = (x - sxp) * (x - sxp) + (y - syp) * (y - syp);
+            if (q2 >= rad2) continue;
+            const q = 1 - Math.sqrt(q2) / rad;
             const f = q * q * fuerza * 0.9, i = y * W + x, c = buf[i];
             buf[i] = (0xff000000 | (Math.min(255, ((c >>> 16) & 255) + 120 * f) << 16) | (Math.min(255, ((c >>> 8) & 255) + 190 * f) << 8) | Math.min(255, (c & 255) + 255 * f)) >>> 0;
           }
         }
       }
 
+      marca(2);
       // ── Sprites del nivel (de lejos a cerca)
-      const lista = R.sprites;
-      for (const sp of lista) sp.dist = (sp.x - s.x) ** 2 + (sp.y - s.y) ** 2;
-      lista.sort((a, b) => b.dist! - a.dist!);
+      // Solo los de este nivel entran a la lista del cuadro (se reutiliza: no se crea un arreglo por cuadro).
+      const lista = delNivel;
+      lista.length = 0;
+      for (const sp of R.sprites) if (sp.nivel === s.nivel) { sp.dist = (sp.x - s.x) ** 2 + (sp.y - s.y) ** 2; lista.push(sp); }
+      lista.sort(masLejosPrimero);
       const inv = 1 / (planeX * dirY - dirX * planeY);
       for (const sp of lista) {
-        if (sp.nivel !== s.nivel) continue;
         let textura = sp.anim ? sp.anim[Math.floor(s.t * 1.2 + (sp.fase ?? 0)) % sp.anim.length] : sp.tex;
         if (sp.tipo === 'lampara') {
           // Brilla más cuando el haz apunta hacia ti
@@ -983,21 +1068,26 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         const tw = sp.tw ?? T, th = sp.th ?? T;
         const tam = ((H / tY) * sp.escala) | 0, ancho = ((tam * tw) / th) | 0;
         const ya = hz + (((sp.alto * H) / tY) | 0) - (tam >> 1), xa = cxp - (ancho >> 1);
-        const dentroSp = s.nivel === 'linterna' || tipo(sp.x, sp.y) === 1;
+        if (tam <= 0 || ancho <= 0 || xa >= W || xa + ancho <= 0 || ya >= H || ya + tam <= 0) continue; // fuera de la pantalla
+        const cruda = sp.tipo === 'lampara'; // la lámpara brilla: no le afecta la bruma
+        bruma(tY, s.nivel === 'linterna' || tipo(sp.x, sp.y) === 1, brS);
+        const yA = Math.max(0, ya), yB = Math.min(H, ya + tam), pasoV = th / tam;
         for (let x = Math.max(0, xa); x < Math.min(W, xa + ancho); x++) {
           if (tY >= zbuf[x]) continue;
           const tx = (((x - xa) * tw) / ancho) | 0;
-          for (let y = Math.max(0, ya); y < Math.min(H, ya + tam); y++) {
-            const c = textura[((((y - ya) * th) / tam) | 0) * tw + tx];
+          let v = (yA - ya) * pasoV;
+          for (let y = yA, k = yA * W + x; y < yB; y++, k += W, v += pasoV) {
+            const c = textura[(v | 0) * tw + tx];
             if (c >>> 24 === 0) continue;
-            const k = y * W + x;
-            buf[k] = sp.tipo === 'lampara' ? c : niebla(c, tY, dentroSp); cielo[k] = 0; afuera[k] = 0; prof[k] = tY;
+            buf[k] = cruda ? c : mezcla(c, brS); cielo[k] = 0; afuera[k] = 0; prof[k] = tY;
           }
         }
       }
+      marca(3);
       if (s.nivel === 'linterna') dibujarVidrios(hz, dirX, dirY, planeX, planeY, t);
       else if (!adentro) dibujarHaz(hz, dirX, dirY, planeX, planeY, haz);
 
+      marca(4);
       const flash = s.rayo;
       // ── Relámpago: rayo zigzagueante en el cielo
       if (flash > 0.3 && !adentro) {
@@ -1061,8 +1151,11 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         punto(s.x, s.y, 0xffffffff, 2);
         for (let i = 1; i < 5; i++) punto(s.x + Math.cos(s.ang) * i * 0.5, s.y + Math.sin(s.ang) * i * 0.5, 0xffeed3ff);
       }
+      marca(5);
       ctx.putImageData(img, 0, 0);
+      marca(6);
       dibujarLetreros(dirX, dirY, planeX, planeY, hz);
+      marca(7);
     };
 
     const ciclo = (ahora: number) => {
@@ -1079,6 +1172,8 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         }
         for (const g of gotas) { g.y += g.v * dt * 160; g.x += dt * 50; if (g.y > H0 + 6) { g.y = -6; g.x = Math.random() * (W0 + 40) - 40; } if (g.x > W0) g.x -= W0; }
         if (s.modo === 'jugando') actualizar(dt);
+        // Con la portada, la pausa o una terminal encima, el mundo es solo el fondo: se dibuja un cuadro sí y uno no.
+        if (s.modo !== 'jugando' && (nCuadro++ & 1)) { raf = requestAnimationFrame(ciclo); return; }
         const t0 = performance.now();
         dibujar();
         const ms = performance.now() - t0;
@@ -1098,7 +1193,27 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     };
     raf = requestAnimationFrame(ciclo);
     // Solo en desarrollo: acceso al estado para pruebas (window.__faro).
-    if (process.env.NODE_ENV !== 'production') (window as unknown as { __faro: typeof s }).__faro = s;
+    if (process.env.NODE_ENV !== 'production') {
+      const w = window as unknown as { __faro: typeof s; __faroEscala: (e: number) => void; __faroBanco: (poses: Partial<typeof s>[], n?: number) => number[]; __faroTramos: (pose: Partial<typeof s>, n?: number) => Record<string, number> };
+      /** Cuánto se lleva cada tramo del cuadro desde una pose (ms). */
+      w.__faroTramos = (pose, n = 40) => {
+        Object.assign(s, pose, { rayo: 0, fundido: 0 });
+        for (let i = 0; i < 8; i++) dibujar();
+        tramos.fill(0); midiendo = true;
+        for (let i = 0; i < n; i++) { s.t += 0.016; dibujar(); }
+        midiendo = false;
+        return Object.fromEntries(TRAMOS.map((k, i) => [k, +(tramos[i] / n).toFixed(2)]));
+      };
+      w.__faro = s; w.__faroEscala = setEscala;
+      /** Banco de pruebas: milisegundos por cuadro desde cada pose (para comparar optimizaciones). */
+      w.__faroBanco = (poses, n = 40) => poses.map((p) => {
+        Object.assign(s, p, { rayo: 0, fundido: 0 });
+        for (let i = 0; i < 8; i++) dibujar();
+        const t0 = performance.now();
+        for (let i = 0; i < n; i++) { s.t += 0.016; dibujar(); }
+        return +((performance.now() - t0) / n).toFixed(2);
+      });
+    }
     return () => { cancelAnimationFrame(raf); vigia.disconnect(); };
   }, [avisar, ir, cambiarNivel, escala]);
 
