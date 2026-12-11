@@ -5,11 +5,14 @@
  * - Física simple: las bolitas se repelen, los compañeros de equipo se atraen (líneas) y todo flota hacia el centro.
  * - Arrastra el fondo para moverte, la rueda o dos dedos para hacer zoom, arrastra una bolita para moverla.
  * - Clic/toque en una bolita abre su perfil.
+ * - Filtros por interés (y "buscan equipo"): se iluminan quienes coinciden y las demás bolitas se apagan.
  * Con "reducir movimiento" se acomoda de una vez y queda quieto.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { PALETA, TAM, esAvatar } from '@/lib/avatar';
+import type { IdInsignia } from '@/lib/insignias';
+import { FilaInsignias } from './Insignias';
 
 /** Pinta el avatar 16×16 en un canvas chico, que luego se escala sin suavizado. */
 function avatarCanvas(av: string | null): HTMLCanvasElement | null {
@@ -24,8 +27,24 @@ function avatarCanvas(av: string | null): HTMLCanvasElement | null {
   return c;
 }
 
-export type NodoMundo = { u: string; ed: number; podio: 0 | 1 | 2 | 3; av: string | null };
-type N = NodoMundo & { x: number; y: number; vx: number; vy: number; r: number; c: string; fijo: boolean; img: HTMLCanvasElement | null };
+export type NodoMundo = { u: string; ed: number; podio: 0 | 1 | 2 | 3; av: string | null; ins: IdInsignia[]; tags: string[]; busca: boolean };
+type N = NodoMundo & { x: number; y: number; vx: number; vy: number; r: number; c: string; fijo: boolean; img: HTMLCanvasElement | null; claves: Set<string> };
+
+const BUSCAN = '\u0000buscan';
+const clave = (t: string) => t.toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+
+/** Los intereses más comunes (al menos 2 personas), con la forma de escribirlos que más se usa. */
+function interesesComunes(nodos: NodoMundo[], max = 12) {
+  const cuenta = new Map<string, { n: number; formas: Map<string, number> }>();
+  for (const n of nodos) for (const t of new Set(n.tags)) {
+    const k = clave(t);
+    const c = cuenta.get(k) ?? { n: 0, formas: new Map() };
+    c.n += 1; c.formas.set(t, (c.formas.get(t) ?? 0) + 1);
+    cuenta.set(k, c);
+  }
+  return [...cuenta.entries()].filter(([, c]) => c.n >= 2).sort((a, b) => b[1].n - a[1].n || a[0].localeCompare(b[0])).slice(0, max)
+    .map(([k, c]) => ({ k, n: c.n, etiqueta: [...c.formas.entries()].sort((a, b) => b[1] - a[1])[0][0] }));
+}
 
 // Colores del fósforo (mismos tokens que globals.css).
 const COLORES = ['#FA39BA', '#A32198', '#D946EF', '#21498E', '#4F86EE', '#B0559B'];
@@ -44,6 +63,9 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
   const [tip, setTip] = useState<{ x: number; y: number; n: N } | null>(null);
   const [busqueda, setBusqueda] = useState('');
   const [noHay, setNoHay] = useState(false);
+  const [filtro, setFiltro] = useState<string | null>(null);
+  const comunes = useMemo(() => interesesComunes(nodos), [nodos]);
+  const nBuscan = nodos.filter((n) => n.busca).length;
 
   // Estado mutable de la simulación (fuera de React para no re-renderizar en cada cuadro).
   const sim = useRef({
@@ -53,6 +75,7 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
     resaltado: -1,
     hover: -1,
     alpha: 1,
+    filtro: null as string | null,
     W: 0, H: 0,
     fSans: 'sans-serif', fMono: 'monospace',
   });
@@ -65,7 +88,8 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
       const h = hash(n.u);
       const ang = (h % 3600) / 3600 * Math.PI * 2;
       const rad = R * Math.sqrt(((h >>> 12) % 1000) / 1000);
-      return { ...n, x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, vx: 0, vy: 0, r: Math.min(22 + n.ed * 7, 50), c: COLORES[h % COLORES.length], fijo: false, img: avatarCanvas(n.av) };
+      return { ...n, x: Math.cos(ang) * rad, y: Math.sin(ang) * rad, vx: 0, vy: 0, r: Math.min(22 + n.ed * 7, 50), c: COLORES[h % COLORES.length], fijo: false, img: avatarCanvas(n.av),
+        claves: new Set([...n.tags.map(clave), ...(n.busca ? [BUSCAN] : [])]) };
     });
     s.alpha = 1;
     // Arranca centrado en ti, si estás.
@@ -132,12 +156,16 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
     ctx.clearRect(0, 0, s.W, s.H);
     ctx.setTransform(dpr * k, 0, 0, dpr * k, dpr * (s.W / 2 - cx * k), dpr * (s.H / 2 - cy * k));
 
+    // Con un filtro activo, quienes no coinciden se apagan.
+    const coincide = (n: N) => !s.filtro || n.claves.has(s.filtro);
+
     // Enlaces de equipo.
     ctx.lineWidth = 1.5 / k;
     for (const [i, j] of enlaces) {
       const p = s.ns[i], q = s.ns[j];
       if (!p || !q) continue;
       const activo = [i, j].includes(s.hover) || [i, j].includes(s.resaltado);
+      ctx.globalAlpha = coincide(p) && coincide(q) ? 1 : 0.15;
       ctx.strokeStyle = activo ? 'rgba(255,211,238,0.7)' : 'rgba(79,134,238,0.28)';
       ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
     }
@@ -147,6 +175,12 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
     s.ns.forEach((n, i) => {
       const esYo = n.u === yo;
       const foco = i === s.hover || i === s.resaltado;
+      const si = coincide(n);
+      ctx.globalAlpha = si ? 1 : 0.16;
+      if (s.filtro && si) { // aro verde de "coincide"
+        ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 7, 0, Math.PI * 2);
+        ctx.lineWidth = 2 / k; ctx.strokeStyle = '#3DDC97'; ctx.stroke();
+      }
       const g = ctx.createRadialGradient(n.x - n.r * 0.35, n.y - n.r * 0.4, n.r * 0.1, n.x, n.y, n.r);
       g.addColorStop(0, mezclar(n.c, 0.5)); g.addColorStop(0.45, n.c); g.addColorStop(1, mezclar(n.c, -0.3));
       if (esYo) { // halo que late
@@ -174,13 +208,14 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
         ctx.font = `800 ${n.r * 0.8}px ${s.fSans}`;
         ctx.fillText(n.u[0].toUpperCase(), n.x, n.y + 1);
       }
-      if (k > 0.5 || foco || esYo) {
+      if ((k > 0.5 && si) || foco || esYo) {
         const fs = (s.W < 640 ? 10 : 13) / k; // tamaño fijo en pantalla
         ctx.font = `${foco || esYo ? 700 : 500} ${fs}px ${s.fMono}`;
         ctx.fillStyle = foco || esYo ? '#FFD3EE' : 'rgba(221,176,205,0.8)';
         ctx.fillText('@' + n.u, n.x, n.y + n.r + 6 / k + fs / 2);
       }
     });
+    ctx.globalAlpha = 1;
   }, [enlaces, yo]);
 
   // Bucle de animación + tamaño del lienzo.
@@ -334,6 +369,18 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
     s.resaltado = i;
     s.destino = { x: s.ns[i].x, y: s.ns[i].y, k: Math.max(s.cam.k, 1.1) };
   };
+  const filtrar = (k: string | null) => {
+    setFiltro(k);
+    const s = sim.current;
+    s.filtro = k;
+    if (!k) return;
+    // Encuadra a quienes coinciden.
+    const si = s.ns.filter((n) => n.claves.has(k));
+    if (!si.length) return;
+    const xs = si.map((n) => n.x), ys = si.map((n) => n.y);
+    const x0 = Math.min(...xs) - 80, x1 = Math.max(...xs) + 80, y0 = Math.min(...ys) - 80, y1 = Math.max(...ys) + 100;
+    s.destino = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, k: Math.min(1.3, Math.max(0.3, Math.min(s.W / (x1 - x0), s.H / (y1 - y0)))) };
+  };
   const zoom = (f: number) => { const s = sim.current; s.destino = { x: s.cam.x, y: s.cam.y, k: Math.min(3, Math.max(0.2, s.cam.k * f)) }; };
 
   return (
@@ -351,12 +398,23 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
         </div>
         {noHay && <p className="mundo-nohay" role="status">No encontramos a @{busqueda.replace(/^@/, '')} en el mundo.</p>}
       </div>
+      {(comunes.length > 0 || nBuscan > 0) && (
+        <div className="mundo-filtros" role="group" aria-label="Filtrar por interés">
+          <span className="eyebrow">Filtrar</span>
+          <button type="button" aria-pressed={!filtro} onClick={() => filtrar(null)}>Todos</button>
+          {nBuscan > 0 && <button type="button" className="mundo-filtro--buscan" aria-pressed={filtro === BUSCAN} onClick={() => filtrar(filtro === BUSCAN ? null : BUSCAN)}>Buscan equipo · {nBuscan}</button>}
+          {comunes.map((c) => (
+            <button key={c.k} type="button" aria-pressed={filtro === c.k} onClick={() => filtrar(filtro === c.k ? null : c.k)}>{c.etiqueta} · {c.n}</button>
+          ))}
+        </div>
+      )}
       <div ref={wrap} className="mundo-lienzo">
         <canvas ref={canvas} role="img" aria-label={`Mundo de la comunidad con ${nodos.length} personas. Abajo está la lista de perfiles.`} />
         {tip && (
           <div className="mundo-tip" style={{ left: tip.x, top: tip.y }}>
             <strong>@{tip.n.u}</strong>
-            <span>{tip.n.ed ? `${tip.n.ed} ${tip.n.ed === 1 ? 'evento' : 'eventos'}` : 'Aún sin eventos'}{tip.n.podio ? ` · podio ${['', '🥇', '🥈', '🥉'][tip.n.podio]}` : ''}</span>
+            <span>{tip.n.ed ? `${tip.n.ed} ${tip.n.ed === 1 ? 'evento' : 'eventos'}` : 'Aún sin eventos'}{tip.n.podio ? ` · podio ${['', '🥇', '🥈', '🥉'][tip.n.podio]}` : ''}{tip.n.busca ? ' · busca equipo' : ''}</span>
+            <FilaInsignias ids={tip.n.ins} size={14} />
           </div>
         )}
         <p className="mundo-ayuda mono">arrastra para moverte · rueda o dos dedos para zoom · clic para ver el perfil</p>

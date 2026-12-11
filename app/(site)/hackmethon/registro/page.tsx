@@ -13,6 +13,8 @@ import { getEquiposLista, getHM3, getMiEstado, type EquipoLista } from '@/lib/hm
 import { leerContenido, type ContenidoEvento } from '@/lib/contenido-evento';
 import { fechaCorta } from '@/lib/hora';
 import { cancelarInscripcion, dejarEquipo, fundarEquipo, inscribirme, unirmeConClave } from '@/lib/actions/hm3';
+import { FormBuscando, type Buscando } from '@/components/BuscoEquipo';
+import { publicClient } from '@/lib/supabase/public';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,9 +35,12 @@ export default async function Page() {
   const ev = await getHM3();
   const c = leerContenido(ev?.contenido);
   const sesion = ev ? await getSesion() : null;
-  const [conDatos, estado, equipos] = ev && sesion
-    ? await Promise.all([tieneDatos(sesion.perfil.id), getMiEstado(ev.id, sesion.perfil.id), getEquiposLista(ev)])
-    : [false, null, [] as EquipoLista[]];
+  const [conDatos, estado, equipos, buscando] = ev && sesion
+    ? await Promise.all([
+      tieneDatos(sesion.perfil.id), getMiEstado(ev.id, sesion.perfil.id), getEquiposLista(ev),
+      publicClient().rpc('buscan_equipo', { p_evento: ev.slug }).then(({ data }) => (data ?? []) as Buscando[]),
+    ])
+    : [false, null, [] as EquipoLista[], [] as Buscando[]];
 
   return (
     <div className={`hm3 ${fuentesHM3}`}>
@@ -50,7 +55,7 @@ export default async function Page() {
             <p className="hm3-lead"><Link href="/hackmethon">← Volver a la expedición</Link></p>
           </div>
           <div className="hm3-panel">
-            <Panel ev={ev} c={c} sesion={!!sesion} conDatos={conDatos} estado={estado} equipos={equipos} />
+            <Panel ev={ev} c={c} sesion={!!sesion} conDatos={conDatos} estado={estado} equipos={equipos} buscando={buscando.filter((b) => b.usuario !== sesion?.perfil.usuario)} />
           </div>
         </div>
       </section>
@@ -90,9 +95,9 @@ function Caja({ paso, titulo, barra, children }: { paso?: string; titulo: string
   );
 }
 
-function Panel({ ev, c, sesion, conDatos, estado, equipos }: {
+function Panel({ ev, c, sesion, conDatos, estado, equipos, buscando }: {
   ev: Evento | null; c: ContenidoEvento | null; sesion: boolean; conDatos: boolean;
-  estado: Awaited<ReturnType<typeof getMiEstado>> | null; equipos: EquipoLista[];
+  estado: Awaited<ReturnType<typeof getMiEstado>> | null; equipos: EquipoLista[]; buscando: Buscando[];
 }) {
   if (!ev) {
     return <Caja barra="REGISTRO" titulo="EL REGISTRO ABRE PRONTO"><p>Estamos preparando la expedición. Mientras tanto puedes crear tu cuenta de Undefined.</p><div className="hm3-linea" style={{ marginTop: 14 }}><Link className="hm3-boton" href={`/registro?next=${VOLVER}`}>CREAR CUENTA</Link></div></Caja>;
@@ -208,6 +213,19 @@ function Panel({ ev, c, sesion, conDatos, estado, equipos }: {
             ))}
           </ul>
         )}
+      </Caja>
+      <Caja barra="SIN EQUIPO" titulo="¿NO TIENES TRIPULACIÓN?">
+        <p style={{ marginBottom: 12 }}>Anótate en &quot;Busco equipo&quot; de la comunidad para que otras personas sin equipo te encuentren.</p>
+        {estado?.busqueda && <FormBuscando evento={ev.slug} mi={estado.busqueda} hm3 />}
+        {buscando.length > 0 && (
+          <>
+            <p className="hm3-paso" style={{ marginTop: 14 }}>TAMBIÉN BUSCAN EQUIPO</p>
+            <ul className="hm3-req">
+              {buscando.map((b) => <li key={b.usuario}><Link href={`/hackers/${b.usuario}`}>@{b.usuario}</Link>{b.nota ? ` · ${b.nota}` : ''}</li>)}
+            </ul>
+          </>
+        )}
+        <p style={{ marginTop: 12 }}><Link href="/comunidad">Ver el tablero en la comunidad →</Link></p>
       </Caja>
       <Caja barra="NUEVO EQUIPO" titulo="O FUNDA TU PROPIO SUBMARINO">
         <ActionForm action={fundarEquipo} submit="FUNDAR EQUIPO" pending="FUNDANDO…" className="hm3-form" btn="hm3-boton">

@@ -253,16 +253,82 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"sin_equipo": {
+                },"reto_intentos": {
                   Row: {
-                    "creado_en": string,"evento_id": string,"perfil_id": string,"responsiva_en": string
+                    "n": number,"perfil_id": string,"reto_id": string,"ventana": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "creado_en"?: string,"evento_id": string,"perfil_id": string,"responsiva_en"?: string
+                    "n"?: number,"perfil_id": string,"reto_id": string,"ventana"?: string
                   }
                   Update: {
-                    "creado_en"?: string,"evento_id"?: string,"perfil_id"?: string,"responsiva_en"?: string
+                    "n"?: number,"perfil_id"?: string,"reto_id"?: string,"ventana"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reto_intentos_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reto_intentos_reto_id_fkey"
+      columns: ["reto_id"]
+isOneToOne: false
+      referencedRelation: "retos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reto_resueltos": {
+                  Row: {
+                    "perfil_id": string,"puntos": number,"resuelto_en": string,"reto_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "perfil_id": string,"puntos": number,"resuelto_en"?: string,"reto_id": string
+                  }
+                  Update: {
+                    "perfil_id"?: string,"puntos"?: number,"resuelto_en"?: string,"reto_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reto_resueltos_perfil_id_fkey"
+      columns: ["perfil_id"]
+isOneToOne: false
+      referencedRelation: "perfiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reto_resueltos_reto_id_fkey"
+      columns: ["reto_id"]
+isOneToOne: false
+      referencedRelation: "retos"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"retos": {
+                  Row: {
+                    "abre_en": string,"cierra_en": string,"creado_en": string,"enunciado": string,"explicacion": string | null,"id": string,"pista": string | null,"puntos": number,"respuestas": (string)[],"titulo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "abre_en"?: string,"cierra_en": string,"creado_en"?: string,"enunciado": string,"explicacion"?: string | null,"id"?: string,"pista"?: string | null,"puntos"?: number,"respuestas": (string)[],"titulo": string
+                  }
+                  Update: {
+                    "abre_en"?: string,"cierra_en"?: string,"creado_en"?: string,"enunciado"?: string,"explicacion"?: string | null,"id"?: string,"pista"?: string | null,"puntos"?: number,"respuestas"?: (string)[],"titulo"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"sin_equipo": {
+                  Row: {
+                    "creado_en": string,"evento_id": string,"nota": string | null,"perfil_id": string,"responsiva_en": string,"visible": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "creado_en"?: string,"evento_id": string,"nota"?: string | null,"perfil_id": string,"responsiva_en"?: string,"visible"?: boolean
+                  }
+                  Update: {
+                    "creado_en"?: string,"evento_id"?: string,"nota"?: string | null,"perfil_id"?: string,"responsiva_en"?: string,"visible"?: boolean
                   }
                   Relationships: [
                     {
@@ -316,6 +382,11 @@ isOneToOne: false
             "asignar_equipo":
 { Args: { "p_equipo": string,"p_evento": string,"p_perfil": string }; Returns: undefined
                            },
+"buscan_equipo":
+{ Args: { "p_evento": string }; Returns: {
+              "avatar": string,"desde": string,"intereses": (string)[],"nombre": string,"nota": string,"usuario": string
+            }[]
+                           },
 "buscar_equipo":
 { Args: { "p_evento": string,"p_responsiva": boolean }; Returns: undefined
                            },
@@ -328,20 +399,17 @@ isOneToOne: false
 "casa_entero":
 { Args: { "a": number,"b": number,"k": string,"p": Json }; Returns: number
                            },
-"dejar_equipo":
-{ Args: { "p_equipo": string }; Returns: undefined
-                           },
 "crear_equipo":
 { Args: { "p_evento": string,"p_nombre": string,"p_responsiva": boolean }; Returns: string
+                           },
+"dejar_equipo":
+{ Args: { "p_equipo": string }; Returns: undefined
                            },
 "es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "fundar_equipo":
 { Args: { "p_evento": string,"p_nombre": string }; Returns: string
-                           },
-"unirse_por_lista":
-{ Args: { "p_codigo": string,"p_equipo": string }; Returns: string
                            },
 "guardar_casa":
 { Args: { "p_diseno": Json }; Returns: number
@@ -352,6 +420,12 @@ isOneToOne: false
 "intereses_validos":
 { Args: { "t": (string)[] }; Returns: boolean
                            },
+"mostrarme_buscando":
+{ Args: { "p_evento": string,"p_nota"?: string,"p_visible": boolean }; Returns: undefined
+                           },
+"normalizar_respuesta":
+{ Args: { "t": string }; Returns: string
+                           },
 "nuevo_codigo":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
@@ -361,6 +435,14 @@ isOneToOne: false
 "registrar_visita":
 { Args: { "p_contar"?: boolean,"p_ruta": string }; Returns: number
                            },
+"responder_reto":
+{ Args: { "p_respuesta": string,"p_reto": string }; Returns: boolean
+                           },
+"retos_publicos":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "abre_en": string,"cierra_en": string,"enunciado": string,"explicacion": string,"id": string,"pista": string,"puntos": number,"resueltos": number,"titulo": string
+            }[]
+                           },
 "revisar_inscripcion":
 { Args: { "p_evento": string }; Returns: undefined
                            },
@@ -369,6 +451,9 @@ isOneToOne: false
                            },
 "unirse_equipo":
 { Args: { "p_codigo": string,"p_responsiva": boolean }; Returns: string
+                           },
+"unirse_por_lista":
+{ Args: { "p_codigo": string,"p_equipo": string }; Returns: string
                            },
 "verificar_constancia":
 { Args: { "p_folio": string }; Returns: {

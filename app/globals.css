@@ -1370,3 +1370,74 @@ html.embebido .indice-evento { top: 0; }
 .casa-extras { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px; }
 .casa-color { width: 28px; height: 28px; }
 .casa-color--igual { background: transparent; color: var(--phos-hi); font: 700 14px var(--f-mono); }
+
+/* ── Comunidad: filtros del mapa, insignias, busco equipo, reto de la semana y actividad ── */
+.mundo-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.mundo-filtros button {
+  height: 30px; padding: 0 10px; border: 1px solid var(--rule); background: transparent; color: var(--phos-soft);
+  font: 600 12px var(--f-mono); letter-spacing: 0.04em; cursor: pointer;
+}
+.mundo-filtros button:hover { border-color: var(--phos); color: var(--phos-hi); }
+.mundo-filtros button[aria-pressed='true'] { background: var(--phos); border-color: var(--phos); color: var(--screen); }
+.mundo-filtros .mundo-filtro--buscan { border-color: var(--clorofila); color: var(--clorofila); }
+.mundo-filtros .mundo-filtro--buscan[aria-pressed='true'] { background: var(--clorofila); color: var(--screen); }
+.mundo-tip .insignias-fila { display: flex; margin-top: 4px; }
+
+.insignia-icono { display: block; flex: none; image-rendering: pixelated; }
+.insignias-fila { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.insignias { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px 16px; }
+.insignia { display: flex; align-items: center; gap: 12px; }
+.insignia span { display: flex; flex-direction: column; gap: 2px; }
+.insignia strong { font: 700 13px var(--f-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--phos-hi); }
+.insignia small { font-size: 13px; line-height: 1.35; color: var(--phos-soft); }
+.insignia--apagada strong, .insignia--apagada small { color: var(--phos-dim); opacity: 0.7; }
+.perfil-insignias { grid-column: 2 / -1; }
+
+.compartir { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.perfil-avatar .compartir { align-items: center; }
+.compartir-aviso { font-size: 12px; color: var(--clorofila); min-height: 1em; overflow-wrap: anywhere; }
+
+.busco-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.busco-card { height: 100%; padding: 16px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px 12px; align-items: center; text-decoration: none; }
+.busco-card:hover { border-color: var(--clorofila); }
+.busco-quien { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.busco-quien strong { font: 600 15px var(--f-mono); color: var(--phos-hi); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.busco-quien .mono { font-size: 13px; color: var(--blue-hi); }
+.busco-nota { grid-column: 1 / -1; font-size: 14px; line-height: 1.45; color: var(--phos-soft); overflow-wrap: anywhere; }
+.busco-tags { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.busco-tags .tag { margin: 0; }
+.busco-form { gap: 12px; }
+
+.comunidad-grid { margin-top: 26px; display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; }
+.reto { padding: clamp(20px, 2.6vw, 28px); display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 90px; }
+.reto-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
+.reto-cab .mono { font-size: 12px; }
+.reto-titulo { margin: 0; font: 400 clamp(24px, 2.8vw, 34px)/1.1 var(--f-pixel); text-transform: uppercase; color: var(--phos-hi); text-shadow: var(--bloom); }
+.reto-enunciado { margin: 0; font-size: 17px; line-height: 1.55; color: var(--phos-hi); white-space: pre-line; }
+.reto-pista summary, .retos-pasados summary { cursor: pointer; font: 600 12px var(--f-mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue-hi); }
+.reto-pista p { margin: 8px 0 0; padding: 10px 14px; border-left: 3px solid var(--blue); background: rgba(33, 73, 142, 0.16); }
+.reto-form { flex-direction: row; flex-wrap: wrap; align-items: flex-end; }
+.reto-form .field { flex: 1 1 220px; }
+.reto-ok { margin: 0; color: var(--clorofila); font-weight: 600; }
+.reto-quien { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--rule); }
+.reto-avatares { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.retos-pasados ul { flex-direction: column; flex-wrap: nowrap; gap: 14px; font: inherit; }
+.retos-pasados li p { margin: 4px 0 0; font-size: 14px; line-height: 1.5; color: var(--phos-soft); }
+.reto-explicacion { padding-left: 10px; border-left: 2px solid var(--clorofila); }
+.reto-admin summary { padding: 18px 22px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; }
+.reto-admin summary strong { font: 600 17px var(--f-mono); text-transform: uppercase; color: var(--phos-hi); }
+.reto-admin > form { padding: 0 22px 18px; }
+
+.actividad { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; font-size: 14px; }
+.actividad li { display: grid; grid-template-columns: 11ch auto minmax(0, 1fr); gap: 10px; align-items: center; padding: 7px 0; border-bottom: 1px dashed rgba(250, 57, 186, 0.16); }
+.actividad li:last-child { border-bottom: 0; }
+.actividad-cuando { white-space: nowrap; font-size: 11px; color: var(--phos-dim); text-transform: uppercase; }
+.actividad-que { line-height: 1.4; color: var(--phos-soft); }
+.actividad-que a { color: var(--phos-hi); font-family: var(--f-mono); font-weight: 600; text-decoration: none; }
+.actividad-que a:hover { text-decoration: underline; }
+.actividad-que .actividad-enlace { font-family: inherit; font-weight: 400; color: var(--blue-hi); }
+
+@media (max-width: 900px) {
+  .comunidad-grid { grid-template-columns: minmax(0, 1fr); }
+  .perfil-insignias { grid-column: 1 / -1; }
+}

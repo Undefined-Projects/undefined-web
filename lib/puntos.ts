@@ -10,28 +10,39 @@ export const REGLAS = {
   taller: 2,          // por asistir a un taller
   participar: 2,      // por participar en un concurso o HackMeThon
   fase: 1,            // por cada fase completada (calificación fases + tiempo)
-  podio: [0, 5, 3, 2] // 1.º, 2.º, 3.º lugar
+  podio: [0, 5, 3, 2], // 1.º, 2.º, 3.º lugar
+  // Retos de la semana: cada uno da sus propios puntos (1 a 5, los define quien lo publica). Solo en el ranking global.
 } as const;
 
-export type FilaRanking = { usuario: string; nombre: string; avatar: string | null; eventos: number; talleres: number; podios: number; fases: number; puntos: number };
+export type FilaRanking = { usuario: string; nombre: string; avatar: string | null; eventos: number; talleres: number; podios: number; fases: number; retos: number; puntos: number };
 
 /** Ranking de personas (con cuenta). Sin `tipo` es el global; con `tipo` es el de esa serie. */
 export async function getRanking(tipo?: TipoEvento, limite = 25): Promise<FilaRanking[]> {
   const db = publicClient();
   let q = db.from('eventos').select('id, tipo, calificacion').eq('estado', 'finalizada');
   if (tipo) q = q.eq('tipo', tipo);
-  const { data: eventos } = await q;
-  if (!eventos?.length) return [];
+  const { data } = await q;
+  const eventos = data ?? [];
   const ids = eventos.map((e) => e.id);
-  const [{ data: miembros }, { data: pos }] = await Promise.all([
-    db.from('miembros').select('evento_id, equipo_id, asistio, perfil:perfiles(usuario, nombre, avatar)').in('evento_id', ids).not('perfil_id', 'is', null),
-    db.from('tabla_posiciones').select('*').in('evento_id', ids),
+  const [{ data: miembros }, { data: pos }, { data: retos }] = await Promise.all([
+    ids.length ? db.from('miembros').select('evento_id, equipo_id, asistio, perfil:perfiles(usuario, nombre, avatar)').in('evento_id', ids).not('perfil_id', 'is', null) : Promise.resolve({ data: [] }),
+    ids.length ? db.from('tabla_posiciones').select('*').in('evento_id', ids) : Promise.resolve({ data: [] }),
+    tipo ? Promise.resolve({ data: [] }) : db.from('reto_resueltos').select('puntos, perfil:perfiles(usuario, nombre, avatar)'),
   ]);
   const acum = new Map<string, FilaRanking>();
+  const fila = (p: { usuario: string; nombre: string; avatar: string | null }) =>
+    acum.get(p.usuario) ?? { ...p, eventos: 0, talleres: 0, podios: 0, fases: 0, retos: 0, puntos: 0 };
+  for (const x of retos ?? []) {
+    if (!x.perfil) continue;
+    const r = fila(x.perfil);
+    r.retos += 1;
+    r.puntos += x.puntos;
+    acum.set(x.perfil.usuario, r);
+  }
   for (const m of miembros ?? []) {
     if (!m.perfil) continue;
     const ev = eventos.find((e) => e.id === m.evento_id)!;
-    const r = acum.get(m.perfil.usuario) ?? { ...m.perfil, eventos: 0, talleres: 0, podios: 0, fases: 0, puntos: 0 };
+    const r = fila(m.perfil);
     if (ev.calificacion === 'asistencia') {
       if (!m.asistio) continue;
       r.talleres += 1;

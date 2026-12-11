@@ -36,6 +36,12 @@ export default async function Page() {
         <p className="mono muted">Taller: individual con asistencia y constancia. Concurso: individual por puntos. HackMeThon: equipos de 3 a 5 por fases + tiempo. Todo se puede cambiar después.</p>
       </ActionForm>
 
+      <Link href="/admin/retos" className="card card--glass value edicion-card">
+        <span className="eyebrow">Comunidad</span>
+        <strong>Retos de la semana →</strong>
+        <span>Publica acertijos para la comunidad y revisa quién los resolvió.</span>
+      </Link>
+
       <VisitasAdmin filas={visitas ?? []} hoy={hoy} />
 
       {tipos.map((t) => {

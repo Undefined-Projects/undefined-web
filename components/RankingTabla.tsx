@@ -3,7 +3,7 @@ import { PixelAvatar } from './PixelAvatar';
 import type { FilaRanking } from '@/lib/puntos';
 
 /** Tabla de puntos acumulados por persona (global o de una serie). */
-export function RankingTabla({ filas, talleres = true, vacio }: { filas: FilaRanking[]; talleres?: boolean; vacio: string }) {
+export function RankingTabla({ filas, talleres = true, retos = false, vacio }: { filas: FilaRanking[]; talleres?: boolean; retos?: boolean; vacio: string }) {
   if (!filas.length) return <p className="muted">{vacio}</p>;
   return (
     <div className="tabla-wrap">
@@ -12,7 +12,7 @@ export function RankingTabla({ filas, talleres = true, vacio }: { filas: FilaRan
           <tr>
             <th className="tabla-pos">#</th><th>Hacker</th>
             <th className="tabla-num">Eventos</th>{talleres && <th className="tabla-num">Talleres</th>}
-            <th className="tabla-num tabla-fases-col">Fases</th><th className="tabla-num">Podios</th><th className="tabla-num">Puntos</th>
+            <th className="tabla-num tabla-fases-col">Fases</th><th className="tabla-num">Podios</th>{retos && <th className="tabla-num">Retos</th>}<th className="tabla-num">Puntos</th>
           </tr>
         </thead>
         <tbody>
@@ -26,7 +26,7 @@ export function RankingTabla({ filas, talleres = true, vacio }: { filas: FilaRan
                 </Link>
               </td>
               <td className="tabla-num mono">{h.eventos}</td>{talleres && <td className="tabla-num mono">{h.talleres}</td>}
-              <td className="tabla-num mono tabla-fases-col">{h.fases}</td><td className="tabla-num mono">{h.podios}</td>
+              <td className="tabla-num mono tabla-fases-col">{h.fases}</td><td className="tabla-num mono">{h.podios}</td>{retos && <td className="tabla-num mono">{h.retos}</td>}
               <td className="tabla-num mono"><strong>{h.puntos}</strong></td>
             </tr>
           ))}

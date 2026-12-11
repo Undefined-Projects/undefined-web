@@ -13,16 +13,22 @@ import { DISENO_INICIAL, leerDiseno } from '@/lib/mundo3d/casa';
 import { requireSesion } from '@/lib/auth';
 import { getEventos, getHistorial, ESTADOS, TIPOS } from '@/lib/eventos';
 import { HEAD_CUENTA } from '@/lib/heads';
+import { getPersona } from '@/lib/comunidad';
+import { TableroInsignias } from '@/components/Insignias';
+import { CompartirPerfil } from '@/components/CompartirPerfil';
+import { INSIGNIAS } from '@/lib/insignias';
 
 export const metadata: Metadata = { title: 'Tu cuenta' };
 
 export default async function Page() {
   const { user, perfil } = await requireSesion('/cuenta');
   const supabase = await createClient();
-  const [historial, eventos, { data: datos }, { data: casa }] = await Promise.all([
+  const [historial, eventos, { data: datos }, { data: casa }, persona] = await Promise.all([
     getHistorial(perfil.id), getEventos(), supabase.from('datos_personales').select('*').eq('perfil_id', perfil.id).maybeSingle(),
     supabase.from('casas').select('parcela, diseno').eq('perfil_id', perfil.id).maybeSingle(),
+    getPersona(perfil.usuario),
   ]);
+  const ganadas = persona?.insignias ?? [];
   const abiertas = eventos.filter((e) => e.estado === 'inscripciones' || e.estado === 'en_curso');
   return (
     <PageShell head={{ ...HEAD_CUENTA, title: `Hola, ${perfil.nombre.split(' ')[0]}` }} bajada={<>@{perfil.usuario} · {user.email}</>}>
@@ -68,6 +74,11 @@ export default async function Page() {
               <Link className="text-link text-link--light" href={`/hackers/${perfil.usuario}`}>Ver mi perfil público →</Link>
               <Link className="text-link text-link--light" href="/comunidad">Ver la comunidad →</Link>
             </div>
+          </article>
+          <article className="card card--glass value">
+            <span className="eyebrow">Tus insignias · {ganadas.length} de {INSIGNIAS.length}</span>
+            <TableroInsignias ganadas={ganadas} todas />
+            <CompartirPerfil usuario={perfil.usuario} nombre={perfil.nombre} propio />
           </article>
           <div className="card card--glass value row-actions">
             {perfil.es_admin && <Link className="btn btn--accent" href="/admin">Panel de organizadores</Link>}

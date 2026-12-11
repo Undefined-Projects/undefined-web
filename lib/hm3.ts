@@ -50,9 +50,9 @@ export async function getEquiposLista(ev: Pick<Evento, 'id' | 'equipo_max'>): Pr
 /** Dónde va la persona en el registro: inscrita sin equipo, dentro de un equipo, o todavía no. */
 export async function getMiEstado(eventoId: string, perfilId: string) {
   const supabase = await createClient();
-  const [{ count }, equipo] = await Promise.all([
-    supabase.from('sin_equipo').select('perfil_id', { count: 'exact', head: true }).eq('evento_id', eventoId).eq('perfil_id', perfilId),
+  const [{ data: sin }, equipo] = await Promise.all([
+    supabase.from('sin_equipo').select('visible, nota').eq('evento_id', eventoId).eq('perfil_id', perfilId).maybeSingle(),
     getMiInscripcion(eventoId, perfilId),
   ]);
-  return { inscrito: (count ?? 0) > 0 || !!equipo, equipo };
+  return { inscrito: !!sin || !!equipo, equipo, busqueda: sin };
 }

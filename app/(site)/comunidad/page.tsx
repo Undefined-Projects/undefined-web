@@ -3,46 +3,61 @@ import Link from 'next/link';
 import { PageShell, SubHead } from '@/components/Layout';
 import { Mundo, type NodoMundo } from '@/components/Mundo';
 import { RankingTabla } from '@/components/RankingTabla';
+import { FormBuscando, TableroBuscando, type MiBusqueda } from '@/components/BuscoEquipo';
+import { RetoSemana, RetosPasados } from '@/components/RetoSemana';
+import { Actividad } from '@/components/Actividad';
 import { getSesion } from '@/lib/auth';
+import { createClient } from '@/lib/supabase/server';
 import { publicClient } from '@/lib/supabase/public';
-import { lugar } from '@/lib/eventos';
+import { getComunidad } from '@/lib/comunidad';
+import { getActividad } from '@/lib/actividad';
+import { getResueltos, getRetos } from '@/lib/retos';
 import { getRanking, REGLAS } from '@/lib/puntos';
+import { HM3_SLUG } from '@/lib/hm3';
 import { headHack } from '@/lib/heads';
 
 export const metadata: Metadata = { title: 'Comunidad' };
 export const dynamic = 'force-dynamic';
 
-/** Datos del mundo: @usuario, avatar, en cuántos eventos ha estado, su mejor podio y con quién hizo equipo. */
-async function getMundo() {
-  const db = publicClient();
-  const [{ data: perfiles }, { data: miembros }, { data: eventos }] = await Promise.all([
-    db.from('perfiles').select('id, usuario, avatar').eq('en_mundo', true).order('creado_en'),
-    db.from('miembros').select('perfil_id, equipo_id, evento_id, asistio').not('perfil_id', 'is', null),
-    db.from('eventos').select('id, estado, modalidad, calificacion'),
-  ]);
-  const { data: pos } = await db.from('tabla_posiciones').select('*').in('evento_id', (eventos ?? []).filter((e) => e.estado === 'finalizada').map((e) => e.id));
+/** Dónde se inscribe uno a cada evento. */
+const registro = (slug: string) => (slug === HM3_SLUG ? '/hackmethon/registro' : `/eventos/${slug}`);
 
-  const idx = new Map((perfiles ?? []).map((p, i) => [p.id, i]));
-  const nodos: NodoMundo[] = (perfiles ?? []).map((p) => ({ u: p.usuario, ed: 0, podio: 0, av: p.avatar }));
-  const equipos = new Map<string, number[]>();
-  for (const m of miembros ?? []) {
-    const i = idx.get(m.perfil_id!);
-    const ev = eventos?.find((e) => e.id === m.evento_id);
-    if (i === undefined || !ev) continue;
-    if (ev.calificacion === 'asistencia' && ev.estado === 'finalizada' && !m.asistio) continue;
-    nodos[i].ed += 1;
-    const l = lugar(pos?.find((x) => x.equipo_id === m.equipo_id) ?? null, ev.estado);
-    if (l && (!nodos[i].podio || l < nodos[i].podio)) nodos[i].podio = l;
-    if (ev.modalidad === 'equipos') equipos.set(m.equipo_id, [...(equipos.get(m.equipo_id) ?? []), i]);
-  }
-  const enlaces: [number, number][] = [];
-  for (const ids of equipos.values()) for (let a = 0; a < ids.length; a++) for (let b = a + 1; b < ids.length; b++) enlaces.push([ids[a], ids[b]]);
-  return { nodos, enlaces };
+/** Datos del mundo: cada persona visible, con sus eventos, podio, insignias, intereses y con quién hizo equipo. */
+async function getMundo() {
+  const { personas, enlaces, abiertos } = await getComunidad();
+  const visibles = personas.filter((p) => p.en_mundo);
+  const idx = new Map(visibles.map((p, i) => [p.id, i]));
+  const nodos: NodoMundo[] = visibles.map((p) => ({ u: p.usuario, ed: p.eventos, podio: p.podio, av: p.avatar, ins: p.insignias, tags: p.intereses, busca: p.busca }));
+  const pares = enlaces.map(([a, b]) => [idx.get(a), idx.get(b)]).filter((x): x is [number, number] => x[0] !== undefined && x[1] !== undefined);
+  return { nodos, enlaces: pares, abiertos };
+}
+
+/** Tablero "Busco equipo" de cada evento abierto por equipos, y si quien mira está inscrito sin equipo. */
+async function getBuscando(abiertos: { id: string; slug: string }[], perfilId: string | null) {
+  const db = publicClient();
+  const supabase = perfilId ? await createClient() : null;
+  const [{ data: nombres }, ...tableros] = await Promise.all([
+    db.from('eventos').select('slug, nombre').in('slug', abiertos.map((e) => e.slug)),
+    ...abiertos.map(async (e) => {
+      const [{ data: personas }, mio] = await Promise.all([
+        db.rpc('buscan_equipo', { p_evento: e.slug }),
+        supabase ? supabase.from('sin_equipo').select('visible, nota').eq('evento_id', e.id).eq('perfil_id', perfilId!).maybeSingle() : Promise.resolve({ data: null }),
+      ]);
+      return { slug: e.slug, personas: personas ?? [], mi: (mio.data ?? null) as MiBusqueda };
+    }),
+  ]);
+  return tableros.map((t) => ({ ...t, nombre: nombres?.find((n) => n.slug === t.slug)?.nombre ?? t.slug }));
 }
 
 export default async function Page() {
-  const [{ nodos, enlaces }, ranking, sesion] = await Promise.all([getMundo(), getRanking(), getSesion()]);
+  const sesion = await getSesion();
+  const [{ nodos, enlaces, abiertos }, ranking, retos, actividad] = await Promise.all([getMundo(), getRanking(), getRetos(), getActividad()]);
+  const [buscando, resueltos] = await Promise.all([
+    getBuscando(abiertos, sesion?.perfil.id ?? null),
+    getResueltos([retos.actual, ...retos.otros, ...retos.cerrados].filter((r) => r !== null).map((r) => r.id), sesion?.perfil.id),
+  ]);
   const yo = sesion?.perfil.en_mundo ? sesion.perfil.usuario : null;
+  const abiertosReto = [retos.actual, ...retos.otros].filter((r) => r !== null);
   return (
     <PageShell head={headHack('Comunidad', 'NET')} estado={`${nodos.length} ${nodos.length === 1 ? 'persona' : 'personas'} en línea`}
       back={{ href: '/hackmethon', label: 'HackMeThon' }}
@@ -55,9 +70,39 @@ export default async function Page() {
         <ul>{nodos.map((n) => <li key={n.u}><Link href={`/hackers/${n.u}`}>@{n.u}</Link></li>)}</ul>
       </details>
 
+      {buscando.map((t) => (
+        <section key={t.slug} className="stack" aria-labelledby={`busco-${t.slug}`}>
+          <SubHead title={`Busco equipo · ${t.nombre}`} sub="Personas inscritas que todavía no tienen equipo. Abre su perfil para ver qué les gusta y cómo contactarles." />
+          <TableroBuscando personas={t.personas} vacio="Nadie se ha anotado todavía." />
+          {t.mi ? (
+            <div className="card card--glass value">
+              <span className="eyebrow">Estás inscrito sin equipo</span>
+              <FormBuscando evento={t.slug} mi={t.mi} />
+            </div>
+          ) : (
+            <p className="mono muted">
+              ¿También buscas equipo? <Link className="text-link" href={registro(t.slug)}>Inscríbete al evento</Link> y luego actívalo aquí o en el registro.
+            </p>
+          )}
+        </section>
+      ))}
+
+      <div className="comunidad-grid">
+        <section id="reto" className="stack" aria-label="Reto de la semana">
+          {abiertosReto.length ? abiertosReto.map((r) => (
+            <RetoSemana key={r.id} reto={r} resolvieron={resueltos.primeros.get(r.id) ?? []} resuelto={resueltos.mios.has(r.id)} sesion={!!sesion} />
+          )) : <div className="card card--glass value"><span className="eyebrow">Reto de la semana</span><span>El próximo reto se publica pronto.</span></div>}
+          <RetosPasados retos={retos.cerrados} resueltos={resueltos.primeros} />
+        </section>
+        <section className="card card--glass value" aria-labelledby="actividad-titulo">
+          <span id="actividad-titulo" className="eyebrow">» Actividad reciente</span>
+          <Actividad sucesos={actividad} />
+        </section>
+      </div>
+
       <SubHead title="Ranking global"
-        sub={`Todos los eventos: ${REGLAS.taller} por taller asistido, ${REGLAS.participar} por participar en concurso o HackMeThon, ${REGLAS.fase} por fase y ${REGLAS.podio.slice(1).join(' / ')} por podio.`} />
-      <RankingTabla filas={ranking} vacio="Se llenará conforme terminen los eventos." />
+        sub={`Todos los eventos: ${REGLAS.taller} por taller asistido, ${REGLAS.participar} por participar en concurso o HackMeThon, ${REGLAS.fase} por fase y ${REGLAS.podio.slice(1).join(' / ')} por podio. Los retos de la semana suman sus propios puntos.`} />
+      <RankingTabla filas={ranking} retos vacio="Se llenará conforme terminen los eventos." />
     </PageShell>
   );
 }
