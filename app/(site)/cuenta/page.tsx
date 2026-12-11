@@ -8,8 +8,8 @@ import { AvatarEditor } from '@/components/AvatarEditor';
 import { createClient } from '@/lib/supabase/server';
 import { actualizarPerfil, salir } from '@/lib/actions/cuenta';
 import { CampoTags } from '@/components/CampoTags';
-import { CasaEditor } from '@/components/CasaEditor';
-import { DISENO_INICIAL, leerDiseno } from '@/lib/mundo3d/casa';
+import { CuentaTabs } from '@/components/CuentaTabs';
+import { TECHOS, leerDiseno } from '@/lib/mundo3d/casa';
 import { requireSesion } from '@/lib/auth';
 import { getEventos, getHistorial, ESTADOS, TIPOS } from '@/lib/eventos';
 import { HEAD_CUENTA } from '@/lib/heads';
@@ -39,6 +39,7 @@ export default async function Page() {
         </div>
       ))}
 
+      <CuentaTabs actual="cuenta" />
       <div className="grid-cuenta">
         <div className="stack">
         <DatosForm datos={datos} nombre={perfil.nombre} correo={user.email ?? ''} />
@@ -66,7 +67,13 @@ export default async function Page() {
 
         <div className="stack">
           <AvatarEditor inicial={perfil.avatar} usuario={perfil.usuario} />
-          <CasaEditor inicial={casa ? leerDiseno(casa.diseno) : DISENO_INICIAL} parcela={casa?.parcela ?? null} usuario={perfil.usuario} avatar={perfil.avatar} />
+          <article className="card card--glass value" id="casa">
+            <div className="form-head"><h2 className="form-title">Tu casita</h2><span className="chip-privado chip-publico">{casa ? `Parcela ${casa.parcela + 1}` : 'Sin construir'}</span></div>
+            <p className="muted">{casa
+              ? <>Tienes una casita de {leerDiseno(casa.diseno).pisos} {leerDiseno(casa.diseno).pisos === 1 ? 'piso' : 'pisos'} con techo {TECHOS[leerDiseno(casa.diseno).techoEstilo].toLowerCase()} en El Barrio del <Link href="/3d">3D World</Link>.</>
+              : <>Tienes una parcela esperándote en El Barrio del <Link href="/3d">3D World</Link>. Diseña tu casita en 3D y aparecerá allá con tu @usuario.</>}</p>
+            <div className="row-actions"><Link className="btn btn--accent" href="/cuenta/casita">{casa ? 'Editar mi casita →' : 'Construir mi casita →'}</Link></div>
+          </article>
           <article className="card card--glass value">
             <span className="eyebrow">Tu historial</span>
             <Historial items={historial} constancias vacio="Todavía no participas en ningún evento." />

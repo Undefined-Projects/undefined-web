@@ -1,55 +1,54 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { refrescarMundo } from '@/lib/actions/mundo';
+import { Casa3D } from '@/components/casa/Casa3D';
 import {
-  COLORES_CASA, DECORACIONES, JARDINES, MATERIALES, PISOS, PUERTAS, TECHOS, VENTANAS, buzon, cerca, decoracion, jardin, texturasCasa, type Cara, type DisenoCasa,
+  CERCAS, COLORES_CASA, DECORACIONES, DISENO_INICIAL, IGUAL, JARDINES, MATERIALES, PISOS, PUERTAS, T, TECHOS, VENTANAS,
+  cerca, decoracion, disenoAleatorio, jardin, texturasCasa, type DisenoCasa, type Tex,
 } from '@/lib/mundo3d/casa';
 
-const T = 64;
-type Num = 'pisos' | 'techoEstilo' | 'material' | 'pared' | 'techo' | 'puerta' | 'marco' | 'ventana' | 'jardin' | 'puertaEstilo' | 'paredBaja' | 'neonColor' | 'decoracion';
-type Bool = 'balcon' | 'toldo' | 'neon' | 'luz' | 'persianas' | 'macetas' | 'enredadera' | 'chimenea' | 'placa' | 'porche' | 'cerca';
+type Num = { [K in keyof DisenoCasa]: DisenoCasa[K] extends number ? K : never }[keyof DisenoCasa];
+type Bool = { [K in keyof DisenoCasa]: DisenoCasa[K] extends boolean ? K : never }[keyof DisenoCasa];
 
-/** Pinta una textura (Uint32 RGBA) en el canvas, escalada y con pixeles nítidos. */
-function pinta(g: CanvasRenderingContext2D, tex: Uint32Array, w: number, h: number, x: number, y: number, e: number) {
-  const datos = new Uint8ClampedArray(w * h * 4); datos.set(new Uint8Array(tex.buffer, tex.byteOffset, tex.byteLength));
-  const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; tmp.getContext('2d')!.putImageData(new ImageData(datos, w, h), 0, 0);
-  g.imageSmoothingEnabled = false; g.drawImage(tmp, x, y, w * e, h * e);
+/** Un pedazo de textura pintado en un canvas chiquito (para las miniaturas de las opciones). */
+function Miniatura({ tex, w = T, h = T, x = 0, y = 0, cw = w, ch = h }: { tex: Tex; w?: number; h?: number; x?: number; y?: number; cw?: number; ch?: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const cv = ref.current; if (!cv) return;
+    const datos = new Uint8ClampedArray(w * h * 4); datos.set(new Uint8Array(tex.buffer, tex.byteOffset, tex.byteLength));
+    cv.getContext('2d')!.putImageData(new ImageData(datos, w, h), -x, -y, x, y, cw, ch);
+  }, [tex, w, h, x, y, cw, ch]);
+  return <canvas ref={ref} width={cw} height={ch} className="casa-mini" aria-hidden />;
 }
 
-/** Editor de la casita del Barrio: pisos, techo, material, colores, ventanas, extras y jardín, con la fachada en vivo. */
+const PESTANAS = [['estructura', 'Estructura'], ['colores', 'Colores'], ['fachada', 'Fachada'], ['techo', 'Techo'], ['jardin', 'Jardín']] as const;
+type Pestana = (typeof PESTANAS)[number][0];
+
+/** Editor de la casita del Barrio, con vista 3D que se puede girar. Los cambios se ven en vivo y se guardan con un botón. */
 export function CasaEditor({ inicial, parcela, usuario, avatar }: { inicial: DisenoCasa; parcela: number | null; usuario: string; avatar: string | null }) {
   const [d, setD] = useState<DisenoCasa>(inicial);
+  const [guardado, setGuardado] = useState<DisenoCasa>(inicial);
+  const [historia, setHistoria] = useState<DisenoCasa[]>([]);
+  const [pestana, setPestana] = useState<Pestana>('estructura');
   const [estado, setEstado] = useState<{ ok?: string; error?: string } | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const lienzo = useRef<HTMLCanvasElement>(null);
   const router = useRouter();
+  const pendiente = parcela === null || JSON.stringify(d) !== JSON.stringify(guardado);
 
+  // Avisar antes de salir con cambios sin guardar.
   useEffect(() => {
-    const cv = lienzo.current; if (!cv) return;
-    const g = cv.getContext('2d')!, W = cv.width, H = cv.height, suelo = 40;
-    const cielo = g.createLinearGradient(0, 0, 0, H); cielo.addColorStop(0, '#120a20'); cielo.addColorStop(1, '#3a1d4a');
-    g.fillStyle = cielo; g.fillRect(0, 0, W, H);
-    g.fillStyle = '#1f3a2e'; g.fillRect(0, H - suelo, W, suelo); g.fillStyle = '#2a4f3c'; for (let x = 0; x < W; x += 6) g.fillRect(x, H - suelo, 3, 2);
-    const t = texturasCasa(d, usuario, avatar), th = t.frenteIzq.th;
-    const e = Math.min(2.4, (H - suelo - 14) / th);
-    const x0 = (W - T * 2 * e) / 2, y0 = H - suelo - th * e + 6;
-    ([t.frenteIzq, t.frenteDer] as Cara[]).forEach((c, i) => pinta(g, c.tex, T, th, x0 + i * T * e, y0, e));
-    const ej = 1.7;
-    pinta(g, buzon(d), T, T, x0 - T * ej + 8, H - suelo - T * ej + 10, ej);
-    const j = jardin(d.jardin);
-    if (j) { const es = Math.min(3.4, ej * j.escala / 0.55); pinta(g, j.tex, T, T, x0 + T * 2 * e - T * es * 0.25, H - suelo - T * es + 10, es); }
-    const dc = decoracion(d.decoracion);
-    if (dc) { const es = ej * dc.escala / 0.55; pinta(g, dc.tex, T, T, W - T * es - 4, H - suelo - T * es + 12, es); }
-    if (d.cerca) { const ct = cerca(d); for (let x = -10; x < W; x += T * 1.2) pinta(g, ct, T, T, x, H - T * 1.2 + 6, 1.2); }
-    // Costado (con tu avatar), chico en la esquina
-    const ec = Math.min(1.1, 120 / th), gx = 8, gy = 8;
-    g.fillStyle = 'rgba(10,7,12,.75)'; g.fillRect(gx - 4, gy - 4, T * ec + 8, th * ec + 22);
-    pinta(g, t.lado.tex, T, th, gx, gy, ec);
-    g.fillStyle = '#ffd3ee'; g.font = '600 10px monospace'; g.fillText('COSTADO', gx, gy + th * ec + 13);
-  }, [d, usuario, avatar]);
+    if (!pendiente || parcela === null) return;
+    const f = (e: BeforeUnloadEvent) => { e.preventDefault(); };
+    window.addEventListener('beforeunload', f);
+    return () => window.removeEventListener('beforeunload', f);
+  }, [pendiente, parcela]);
+
+  const poner = (nuevo: DisenoCasa) => { setHistoria((h) => [...h.slice(-49), d]); setD(nuevo); setEstado(null); };
+  const cambia = (k: Num | Bool, v: number | boolean) => { if (d[k] !== v) poner({ ...d, [k]: v }); };
+  const deshacer = () => { if (!historia.length) return; setD(historia[historia.length - 1]); setHistoria(historia.slice(0, -1)); };
 
   const guardar = async () => {
     setOcupado(true); setEstado(null);
@@ -57,7 +56,8 @@ export function CasaEditor({ inicial, parcela, usuario, avatar }: { inicial: Dis
     setOcupado(false);
     if (error) return setEstado({ error: error.message });
     await refrescarMundo();
-    setEstado({ ok: parcela === null ? `¡Listo! Tu casita está en la parcela ${Number(data) + 1} del Barrio.` : 'Casita guardada.' });
+    setGuardado(d);
+    setEstado({ ok: parcela === null ? `¡Listo! Tu casita está en la parcela ${Number(data) + 1} del Barrio.` : 'Casita guardada. Ya se ve así en el 3D World.' });
     router.refresh();
   };
   const quitar = async () => {
@@ -67,71 +67,119 @@ export function CasaEditor({ inicial, parcela, usuario, avatar }: { inicial: Dis
     await refrescarMundo();
     setEstado({ ok: 'Quitaste tu casita. Puedes volver a construirla cuando quieras.' }); router.refresh();
   };
-  const cambia = (k: Num | Bool, v: number | boolean) => setD((x) => ({ ...x, [k]: v }));
-  const colores = (k: Num, titulo: string) => (
-    <fieldset className="casa-campo"><legend>{titulo}</legend>
-      <div className="casa-colores">{COLORES_CASA.map(([c, n], i) => (
-        <button key={c} type="button" className="casa-color" style={{ background: c }} aria-pressed={d[k] === i} aria-label={`${titulo}: ${n}`} title={n} onClick={() => cambia(k, i)} />
-      ))}</div>
-    </fieldset>
-  );
-  const coloresOpc = (k: Num, titulo: string, igual: number | null) => (
+
+  // Miniaturas: un recorte de la fachada con cada muro / ventana / puerta, con los colores actuales.
+  const muestras = useMemo(() => {
+    const base = { ...d, pisos: 1, enredadera: false, porche: false, persianas: false, macetas: false, toldo: false, placa: false, neon: false, guirnalda: false };
+    const fi = (x: Partial<DisenoCasa>) => { const t = texturasCasa({ ...base, ...x }, '', null); return { tex: t.caras.fi.tex, th: t.caras.fi.th, RH: t.RH }; };
+    return {
+      material: MATERIALES.map((_, i) => fi({ material: i })),
+      ventana: VENTANAS.map((_, i) => { const t = texturasCasa({ ...base, ventana: i }, '', null); return { tex: t.caras.fd.tex, th: t.caras.fd.th, RH: t.RH }; }),
+      puerta: PUERTAS.map((_, i) => fi({ puertaEstilo: i })),
+    };
+  }, [d]);
+  const sprites = useMemo(() => ({
+    jardin: JARDINES.map((_, i) => jardin(i)?.tex ?? null),
+    decoracion: DECORACIONES.map((_, i) => decoracion(i)?.tex ?? null),
+    cerca: CERCAS.map((_, i) => cerca({ ...d, cercaEstilo: i })),
+  }), [d]);
+
+  const colores = (k: Num, titulo: string, igual = false) => (
     <fieldset className="casa-campo"><legend>{titulo}</legend>
       <div className="casa-colores">
-        {igual !== null && <button type="button" className="casa-color casa-color--igual" aria-pressed={d[k] === igual} aria-label={`${titulo}: igual`} onClick={() => cambia(k, igual)}>=</button>}
+        {igual && <button type="button" className="casa-color casa-color--igual" aria-pressed={d[k] === IGUAL} aria-label={`${titulo}: igual que la pared`} title="Igual que la pared" onClick={() => cambia(k, IGUAL)}>=</button>}
         {COLORES_CASA.map(([c, n], i) => <button key={c} type="button" className="casa-color" style={{ background: c }} aria-pressed={d[k] === i} aria-label={`${titulo}: ${n}`} title={n} onClick={() => cambia(k, i)} />)}
       </div>
     </fieldset>
   );
-  const opciones = (k: Num, titulo: string, lista: readonly string[], base = 0) => (
+  const opciones = (k: Num, titulo: string, lista: readonly string[], base = 0, mini?: (i: number) => React.ReactNode) => (
     <fieldset className="casa-campo"><legend>{titulo}</legend>
-      <div className="casa-opciones">{lista.map((n, i) => <button key={n} type="button" className="casa-opcion" aria-pressed={d[k] === i + base} onClick={() => cambia(k, i + base)}>{n}</button>)}</div>
+      <div className={`casa-opciones${mini ? ' casa-opciones--mini' : ''}`}>{lista.map((n, i) => (
+        <button key={n} type="button" className="casa-opcion" aria-pressed={d[k] === i + base} onClick={() => cambia(k, i + base)}>
+          {mini?.(i)}<span>{n}</span>
+        </button>
+      ))}</div>
     </fieldset>
   );
   const extra = (k: Bool, n: string, nota?: string) => (
     <label className="check"><input type="checkbox" checked={d[k]} onChange={(e) => cambia(k, e.target.checked)} /><span>{n}{nota && <small className="muted"> · {nota}</small>}</span></label>
   );
+  const spriteMini = (t: Tex | null) => t ? <Miniatura tex={t} /> : <span className="casa-mini casa-mini--vacio" aria-hidden>—</span>;
+
   return (
-    <article className="card card--glass casa-editor" id="casa">
-      <div className="form-head"><h2 className="form-title">Tu casita</h2><span className="chip-privado chip-publico">{parcela === null ? 'Sin construir' : `Parcela ${parcela + 1}`}</span></div>
-      <p className="muted">Cada persona de la comunidad tiene una parcela en <b>El Barrio</b> del <Link href="/3d">Undefined 3D World</Link>. Diseña tu casita y aparecerá allá, con tu buzón y tu @usuario.</p>
-      <canvas ref={lienzo} width={480} height={330} className="casa-vista" aria-label="Vista previa de la fachada de tu casita" />
-
-      <div className="casa-grupo"><span className="casa-grupo-t">Estructura</span>
-        {opciones('pisos', 'Pisos', PISOS, 1)}{opciones('techoEstilo', 'Techo', TECHOS)}{opciones('material', 'Muros', MATERIALES)}
-      </div>
-      <div className="casa-grupo"><span className="casa-grupo-t">Colores</span>
-        {colores('pared', 'Pared')}{coloresOpc('paredBaja', 'Planta baja de otro color (= igual que la pared)', 12)}{colores('techo', 'Techo')}{colores('puerta', 'Puerta y buzón')}{colores('marco', 'Marcos, cornisas, toldo y porche')}
-      </div>
-      <div className="casa-grupo"><span className="casa-grupo-t">Detalles</span>
-        {opciones('puertaEstilo', 'Puerta', PUERTAS)}
-        {opciones('ventana', 'Ventanas', VENTANAS)}
-        <div className="casa-extras">
-          {extra('placa', 'Placa con tu nombre de usuario sobre la puerta')}
-          {extra('toldo', 'Toldo sobre la puerta')}
-          {extra('porche', 'Porche con columnas')}
-          {extra('balcon', 'Balcón', d.pisos > 1 ? 'en los pisos de arriba' : 'necesita 2 pisos o más')}
-          {extra('persianas', 'Persianas en las ventanas')}
-          {extra('macetas', 'Macetas con flores')}
-          {extra('enredadera', 'Enredadera en los muros')}
-          {extra('chimenea', 'Chimenea con humo', 'en el techo, de costado')}
-          {extra('neon', 'Tira de neón bajo el techo')}
-          {extra('luz', 'Luces encendidas')}
+    <div className="casa-taller">
+      <div className="casa-taller-vista">
+        <Casa3D diseno={d} usuario={usuario} avatar={avatar} />
+        <div className="casa-acciones">
+          <button type="button" className="btn btn--accent" onClick={guardar} disabled={ocupado || !pendiente}>
+            {ocupado ? 'Guardando…' : parcela === null ? 'Construir mi casita' : pendiente ? 'Guardar cambios' : 'Guardada ✓'}
+          </button>
+          <button type="button" className="btn btn--ghost" onClick={deshacer} disabled={!historia.length}>Deshacer</button>
+          <button type="button" className="btn btn--ghost" onClick={() => poner(disenoAleatorio())}>Sorpréndeme</button>
+          {pendiente && parcela !== null && <button type="button" className="btn btn--ghost" onClick={() => poner(guardado)}>Descartar cambios</button>}
         </div>
-        {d.neon && coloresOpc('neonColor', 'Color del neón', null)}
-      </div>
-      <div className="casa-grupo"><span className="casa-grupo-t">Jardín</span>
-        {opciones('jardin', 'Planta o farol', JARDINES)}
-        {opciones('decoracion', 'Algo más', DECORACIONES)}
-        {extra('cerca', 'Cerca de madera al frente')}
+        <p className={`form-status${estado?.error ? ' form-status--error' : ''}`} role="status">{estado?.error ?? estado?.ok ?? (pendiente && parcela !== null ? 'Tienes cambios sin guardar.' : '')}</p>
       </div>
 
-      <div className="casa-acciones">
-        <button type="button" className="btn btn--accent" onClick={guardar} disabled={ocupado}>{ocupado ? 'Guardando…' : parcela === null ? 'Construir mi casita' : 'Guardar cambios'}</button>
-        {parcela !== null && <Link className="btn btn--outline-light" href="/3d">Visitarla en el 3D World →</Link>}
-        {parcela !== null && <button type="button" className="btn btn--ghost" onClick={quitar} disabled={ocupado}>Quitar casita</button>}
+      <div className="casa-taller-opciones card card--glass">
+        <div className="casa-tabs" role="tablist" aria-label="Partes de tu casita">
+          {PESTANAS.map(([k, n]) => (
+            <button key={k} type="button" role="tab" id={`tab-${k}`} aria-controls={`panel-${k}`} aria-selected={pestana === k} onClick={() => setPestana(k)}>{n}</button>
+          ))}
+        </div>
+        <div className="casa-panel" role="tabpanel" id={`panel-${pestana}`} aria-labelledby={`tab-${pestana}`}>
+          {pestana === 'estructura' && <>
+            {opciones('pisos', 'Pisos', PISOS, 1)}
+            {opciones('material', 'Muros', MATERIALES, 0, (i) => { const m = muestras.material[i]; return <Miniatura tex={m.tex} h={m.th} y={m.RH + 2} cw={T} ch={22} />; })}
+            <div className="casa-extras">
+              {extra('porche', 'Porche con columnas')}
+              {extra('balcon', 'Balcón', d.pisos > 1 ? 'en los pisos de arriba' : 'necesita 2 pisos o más')}
+              {extra('enredadera', 'Enredadera en los muros')}
+            </div>
+          </>}
+          {pestana === 'colores' && <>
+            {colores('pared', 'Pared')}
+            {colores('paredBaja', 'Planta baja (= igual que la pared)', true)}
+            {colores('techo', 'Techo')}
+            {colores('puerta', 'Puerta y buzón')}
+            {colores('marco', 'Marcos, cornisas, toldo, porche y cerca')}
+            {d.neon && colores('neonColor', 'Neón')}
+          </>}
+          {pestana === 'fachada' && <>
+            {opciones('puertaEstilo', 'Puerta', PUERTAS, 0, (i) => { const m = muestras.puerta[i]; return <Miniatura tex={m.tex} h={m.th} x={14} y={m.RH + 24} cw={36} ch={40} />; })}
+            {opciones('ventana', 'Ventanas', VENTANAS, 0, (i) => { const m = muestras.ventana[i]; return <Miniatura tex={m.tex} h={m.th} x={12} y={m.RH + 14} cw={40} ch={34} />; })}
+            <div className="casa-extras">
+              {extra('placa', 'Placa con tu @usuario sobre la puerta')}
+              {extra('toldo', 'Toldo sobre la puerta')}
+              {extra('persianas', 'Persianas en las ventanas')}
+              {extra('macetas', 'Macetas con flores')}
+              {extra('luz', 'Luces encendidas', 'prueba el modo Noche')}
+              {extra('neon', 'Tira de neón bajo el techo')}
+              {extra('guirnalda', 'Guirnalda de foquitos')}
+            </div>
+          </>}
+          {pestana === 'techo' && <>
+            {opciones('techoEstilo', 'Forma', TECHOS)}
+            <div className="casa-extras">
+              {extra('chimenea', 'Chimenea con humo')}
+              {extra('paneles', 'Paneles solares')}
+              {extra('antena', 'Antena parabólica')}
+              {extra('bandera', 'Bandera de Undefined')}
+            </div>
+          </>}
+          {pestana === 'jardin' && <>
+            {opciones('jardin', 'Planta o farol', JARDINES, 0, (i) => spriteMini(sprites.jardin[i]))}
+            {opciones('decoracion', 'Algo más', DECORACIONES, 0, (i) => spriteMini(sprites.decoracion[i]))}
+            {extra('cerca', 'Cerca al frente')}
+            {d.cerca && opciones('cercaEstilo', 'Estilo de cerca', CERCAS, 0, (i) => <Miniatura tex={sprites.cerca[i]} y={32} ch={32} />)}
+          </>}
+        </div>
+        <div className="casa-pie">
+          {parcela !== null && <Link className="text-link text-link--light" href="/3d">Visitarla en el 3D World →</Link>}
+          {parcela !== null && <button type="button" className="btn btn--ghost btn--sm" onClick={quitar} disabled={ocupado}>Quitar casita</button>}
+          {JSON.stringify(d) !== JSON.stringify(DISENO_INICIAL) && <button type="button" className="btn btn--ghost btn--sm" onClick={() => poner(DISENO_INICIAL)}>Empezar de cero</button>}
+        </div>
       </div>
-      <p className={`form-status${estado?.error ? ' form-status--error' : ''}`} role="status">{estado?.error ?? estado?.ok}</p>
-    </article>
+    </div>
   );
 }

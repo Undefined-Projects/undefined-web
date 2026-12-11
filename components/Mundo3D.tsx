@@ -390,7 +390,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
           mejor = o.accion
             ? { etiqueta: `Usar ${o.etiqueta}`, accion: () => cambiarNivel(o.accion === 'bajar' ? 'isla' : 'linterna') }
             : { etiqueta: `Usar ${o.etiqueta}${o.externo ? ' ↗' : ''}`, accion: () => ir(o.href ?? '/', o.externo, o.etiqueta.split(' · ')[1] ?? o.etiqueta) };
-        } else if (sp.casa && sp.usuario === yoRef.current) { mejor = { etiqueta: 'Editar tu casita', accion: () => ir('/cuenta#casa', false, 'Tu casita') }; }
+        } else if (sp.casa && sp.usuario === yoRef.current) { mejor = { etiqueta: 'Editar tu casita', accion: () => ir('/cuenta/casita', false, 'Tu casita') }; }
         else { const u = sp.usuario!; mejor = { etiqueta: sp.casa ? `Visitar la casita de @${u}` : `Ver el retrato de @${u}`, accion: () => ir(`/hackers/${u}`, false, `@${u}`) }; }
       }
       mejorD = Math.max(mejorD, 2.2);
@@ -577,7 +577,9 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
               // Casita: el frente (sur) lleva puerta y ventana; atrás y los costados, su propia textura.
               const cc = ch === 'C' ? recursos.current!.casas.get(celda) : undefined;
               if (cc) {
-                const t = cc.tex, cara = ld === 1 ? (ry < 0 ? (cc.i === 0 ? t.frenteIzq : t.frenteDer) : (cc.i === 1 ? t.atrasIzq : t.atrasDer)) : cc.j === 1 ? t.lado : t.ladoFondo; // el avatar, en la mitad del costado que da a la calle
+                // Cada mitad de cara, como la ve quien está enfrente (ver lib/mundo3d/casa.ts): el oeste se ve mirando al este y al revés.
+                const cs = cc.tex.caras, cara = ld === 1 ? (ry < 0 ? (cc.i === 0 ? cs.fi : cs.fd) : (cc.i === 1 ? cs.ai : cs.ad))
+                  : rx > 0 ? (cc.j === 0 ? cs.oi : cs.od) : (cc.j === 1 ? cs.ei : cs.ed);
                 const fila = Math.min(cara.th - 1, Math.max(0, ((1 - u / h) * cara.th) | 0));
                 c = cara.tex[fila * T + Math.min(T - 1, (vista * T) | 0)];
                 if (c >>> 24 === 0) continue; // techo a dos aguas y huecos del barandal: se ve lo de atrás

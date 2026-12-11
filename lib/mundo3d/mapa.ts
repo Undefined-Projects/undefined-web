@@ -341,7 +341,7 @@ export const OBJETOS: Objeto[] = [
   // ═══ El Barrio ═══ (las casitas se levantan con los datos de la tabla casas)
   {
     id: 'barrio', nivel: 'isla', x: BARRIO.x - 11.5, y: BARRIO.y - 3.2, sprite: 'registro', lejos: 10,
-    etiqueta: 'el registro · El Barrio', href: '/cuenta#casa',
+    etiqueta: 'el registro · El Barrio', href: '/cuenta/casita',
     info: { titulo: 'El Barrio', renglones: ['Cada persona de la comunidad tiene aquí su parcela.', 'Entra a tu cuenta y construye tu casita.'] },
   },
   { id: 'instagram', nivel: 'isla', x: CX + 0.75, y: CY + 17.5, etiqueta: 'el letrero · Instagram @undefinedcuu', href: 'https://www.instagram.com/undefinedcuu/', externo: true, sprite: 'letrero' },
