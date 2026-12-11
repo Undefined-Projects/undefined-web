@@ -328,11 +328,20 @@ isOneToOne: false
 "casa_entero":
 { Args: { "a": number,"b": number,"k": string,"p": Json }; Returns: number
                            },
+"dejar_equipo":
+{ Args: { "p_equipo": string }; Returns: undefined
+                           },
 "crear_equipo":
 { Args: { "p_evento": string,"p_nombre": string,"p_responsiva": boolean }; Returns: string
                            },
 "es_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"fundar_equipo":
+{ Args: { "p_evento": string,"p_nombre": string }; Returns: string
+                           },
+"unirse_por_lista":
+{ Args: { "p_codigo": string,"p_equipo": string }; Returns: string
                            },
 "guardar_casa":
 { Args: { "p_diseno": Json }; Returns: number

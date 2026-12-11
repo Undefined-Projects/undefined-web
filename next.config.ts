@@ -13,7 +13,7 @@ const nextConfig: NextConfig = {
       { source: '/noticias/:slug*', destination: 'https://www.instagram.com/undefinedcuu/', permanent: false },
       // Rutas del sitio viejo del HackMeThon (GitHub Pages): el panel /hackmethon/admin.html se conserva en public/hackmethon.
       { source: '/hackmethon/index.html', destination: '/hackmethon', permanent: true },
-      { source: '/hackmethon/registro.html', destination: '/hackmethon', permanent: true },
+      { source: '/hackmethon/registro.html', destination: '/hackmethon/registro', permanent: true },
       { source: '/hackmethon/privacidad.html', destination: '/privacidad', permanent: true },
       { source: '/index.html', destination: '/', permanent: true },
       // Misión y visión desactivada por ahora: su lugar es la Comunidad.

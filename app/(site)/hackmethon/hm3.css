@@ -1,0 +1,202 @@
+/* ═════════════════════════════════════════════════════════════════════
+   HackMeThon 3 · Below Surface
+   Pixel art translúcido en morado, rosa y azul sobre el fondo animado del juego.
+   Todo vive dentro de .hm3 para no tocar el resto del sitio.
+   ═════════════════════════════════════════════════════════════════════ */
+.hm3 {
+  --pk: #ff5cc0; --bl: #8fdcff; --vi: #7a46e0; --sombra: #12061f; --lila: #d9ccff; --gris: #9d8cc9; --claro: #e6f4ff;
+  --px: var(--hm3-px), 'Silkscreen', monospace;
+  --vt: var(--hm3-vt), 'VT323', ui-monospace, monospace;
+  --tit: var(--hm3-tit), 'Montserrat', 'Arial Black', sans-serif;
+  --firma: var(--hm3-firma), cursive;
+  --duro: 2px 2px 0 var(--sombra);
+  position: relative; color: var(--claro); font: 400 16px/1.6 var(--f-sans);
+}
+.hm3 *, .hm3 *::before, .hm3 *::after { box-sizing: border-box; min-width: 0; }
+.hm3 a { color: inherit; }
+
+/* ── Fondo fijo ─────────────────────────────────────────────────────── */
+.hm3-mar { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; z-index: 0; image-rendering: pixelated; image-rendering: crisp-edges;
+  background: radial-gradient(ellipse 60% 50% at 62% 30%, #7a1f6e 0%, #2a0f3d 45%, #0a0614 80%); }
+.hm3-velo, .hm3-sombra, .hm3-turbio { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
+.hm3-velo { background: repeating-linear-gradient(to bottom, transparent 0 2px, rgba(0, 0, 0, 0.36) 2px 3px); opacity: 0.18; }
+.hm3-sombra { background: #04030b; opacity: 0; }
+.hm3-turbio { background: radial-gradient(ellipse 75% 70% at 60% 50%, transparent 35%, rgba(1, 1, 6, 0.85) 100%); opacity: 0; }
+.hm3-sec { position: relative; z-index: 2; }
+.hm3-wrap { width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 clamp(4px, 3vw, 40px); }
+.hm3-hondo { padding: clamp(80px, 12vw, 150px) 0; }
+
+/* ── Tipos ──────────────────────────────────────────────────────────── */
+.hm3 h2 { font: 800 clamp(32px, 4.6vw, 56px)/1.02 var(--tit); letter-spacing: -0.012em; color: #fff; margin: 0; text-transform: none; text-shadow: none; }
+.hm3-kick { font: 400 12px/1.2 var(--px); letter-spacing: 0.04em; color: var(--pk); text-shadow: var(--duro); margin: 0 0 14px; }
+.hm3-lead { max-width: 62ch; color: #cfc4e6; font-size: 17px; margin: 18px 0 0; }
+.hm3-digitos { display: inline-flex; gap: 0.06em; align-items: flex-end; font: 700 1em/1 var(--px); }
+.hm3-digitos i { font-style: normal; color: var(--pk); text-shadow: 0.07em 0.07em 0 #5a1f9e, 0.14em 0.14em 0 var(--sombra); }
+.hm3-digitos i:nth-child(2n) { color: var(--bl); }
+.hm3-digitos i.sep { color: var(--lila); }
+
+/* ── Cajas: sin fondo ni borde; título en pixel con línea punteada ─── */
+.hm3-caja { position: relative; padding: 4px 0; color: var(--claro); font: 400 20px/1.2 var(--vt); }
+.hm3-barra { display: flex; justify-content: space-between; gap: 12px; font: 400 11px/1.2 var(--px); letter-spacing: 0.06em; color: var(--bl); text-shadow: var(--duro);
+  padding: 0 0 10px; margin-bottom: 12px; background: repeating-linear-gradient(90deg, var(--pk) 0 3px, transparent 3px 6px) left bottom / 100% 3px no-repeat; }
+.hm3-led { display: inline-block; width: 8px; height: 8px; margin-right: 8px; background: var(--lamp, var(--pk)); box-shadow: var(--duro); animation: hm3-blink 1.1s steps(1) infinite; }
+.hm3-caja h3 { font: 700 clamp(14px, 1.25vw, 17px)/1.3 var(--px); letter-spacing: 0.02em; color: #fff; text-shadow: 2px 2px 0 #5a1f9e; margin: 0 0 12px; text-transform: none; }
+.hm3-caja p { font: 400 19px/1.25 var(--vt); color: var(--lila); text-shadow: var(--duro); margin: 0; }
+.hm3-datos { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; padding: 9px 12px; margin: 0 0 14px; background: rgba(10, 4, 26, 0.55); border-left: 3px solid var(--pk); }
+.hm3-datos dt { font: 400 11px/1.9 var(--px); letter-spacing: 0.04em; color: var(--pk); text-shadow: var(--duro); }
+.hm3-datos dd { margin: 0; font: 400 20px/1.2 var(--vt); color: var(--claro); text-shadow: var(--duro); }
+.hm3-datos dd.tbd { color: var(--gris); }
+.hm3-req { list-style: none; margin: 0; padding: 0; font: 400 19px/1.25 var(--vt); color: var(--lila); text-shadow: var(--duro); }
+.hm3-req li::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 10px; background: var(--pk); box-shadow: var(--duro); }
+
+/* ── Botones pixel (marcos de 9 piezas) ─────────────────────────────── */
+.hm3-boton { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 4px 12px; cursor: pointer; text-align: center; text-decoration: none;
+  font: 400 12px/1.2 var(--px); letter-spacing: 0.04em; color: var(--sombra); text-shadow: none; background: none;
+  border: 9px solid transparent; border-image: url('/hackmethon-3/marco-boton.svg') 4 fill / 9px / 0 stretch; image-rendering: pixelated; border-radius: 0; }
+.hm3-boton--2 { border-image-source: url('/hackmethon-3/marco-boton-2.svg'); color: var(--claro); text-shadow: var(--duro); }
+.hm3-boton:hover { transform: translateY(-2px); }
+.hm3-boton:active { transform: translateY(2px); }
+.hm3-boton:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.hm3-boton:disabled { opacity: 0.5; cursor: default; transform: none; }
+
+/* ── Medidor de profundidad (abajo a la derecha, arriba del botón de volver arriba) ── */
+.hm3-medidor { position: fixed; z-index: 30; right: calc(var(--marco) + 14px); bottom: calc(var(--marco) + var(--oia) + 70px); width: 168px; padding: 6px 8px 8px;
+  background: rgba(18, 6, 31, 0.55); color: var(--claro); pointer-events: none; }
+.hm3-medidor-zona { font: 400 10px/1.2 var(--px); color: var(--bl); text-shadow: var(--duro); white-space: nowrap; margin-bottom: 4px; }
+.hm3-medidor-cifra { display: flex; align-items: flex-end; gap: 6px; font-size: 30px; }
+.hm3-medidor-cifra small { font: 400 11px var(--px); color: var(--bl); text-shadow: var(--duro); padding-bottom: 3px; }
+.hm3-medidor-pista { height: 8px; margin-top: 8px; background: rgba(10, 4, 26, 0.6); }
+.hm3-medidor-pista div { height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--pk) 0 6px, #ff8ad8 6px 8px); }
+.hm3-medidor-eco { margin-top: 8px; min-height: 12px; font: 400 10px/1.2 var(--px); color: var(--pk); text-shadow: var(--duro); white-space: nowrap; }
+.hm3-medidor-eco:empty { display: none; }
+
+/* ── Portada ────────────────────────────────────────────────────────── */
+.hm3-portada { min-height: calc(100svh - 2 * var(--marco) - var(--menu) - var(--oia) - 32px); display: grid; align-items: center; padding: 24px 0 64px; }
+.hm3-heroe { max-width: 560px; }
+.hm3-firma { font: 400 clamp(40px, 4.4vw, 72px)/0.82 var(--firma); color: #fff; transform: rotate(-3.5deg); transform-origin: left bottom; margin: 0 0 0.06em 0.06em; }
+.hm3 h1 { font: 800 clamp(52px, 6.4vw, 104px)/0.9 var(--tit); letter-spacing: -0.015em; color: #fff; text-shadow: 0 6px 40px rgba(10, 6, 20, 0.55); margin: 0; text-transform: none; }
+.hm3-tag { margin: 0.7em 0 0; max-width: 32em; font: 400 clamp(11px, 1vw, 14px)/1.5 var(--px); letter-spacing: 0.04em; color: var(--bl); text-shadow: var(--duro); }
+.hm3-tarjeta { margin-top: clamp(20px, 3vh, 34px); }
+.hm3-tarjeta .hm3-digitos { font-size: clamp(40px, 4.6vw, 58px); display: flex; justify-content: center; }
+.hm3-grabado { font: 400 11px/1.4 var(--px); letter-spacing: 0.04em; text-align: center; color: var(--bl); text-shadow: var(--duro); margin: 6px 0 12px; }
+.hm3-tarjeta .hm3-datos { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }
+.hm3-acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hm3-baja { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font: 400 11px/1 var(--px); letter-spacing: 0.04em; color: var(--bl); text-shadow: var(--duro); text-decoration: none; animation: hm3-blink 1.6s steps(1) infinite; }
+
+/* ── Misión ─────────────────────────────────────────────────────────── */
+.hm3-mision { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: clamp(28px, 5vw, 72px); align-items: flex-end; }
+.hm3-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hm3-cifras > div { padding: 14px 14px 12px; }
+.hm3-cifras > div:nth-child(odd) { border-right: 3px dotted rgba(255, 92, 192, 0.5); }
+.hm3-cifras > div:nth-child(-n + 2) { border-bottom: 3px dotted rgba(255, 92, 192, 0.5); }
+.hm3-cifras .hm3-digitos { font-size: clamp(36px, 4.2vw, 52px); }
+.hm3-cifras span:not(.hm3-digitos) { display: block; margin-top: 12px; font: 400 11px/1.4 var(--px); letter-spacing: 0.04em; color: var(--bl); text-shadow: var(--duro); }
+
+/* ── Estaciones ─────────────────────────────────────────────────────── */
+.hm3-est-top { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(24px, 4vw, 60px); align-items: center; margin-bottom: clamp(28px, 4vw, 48px); }
+.hm3-shot { border: 3px solid var(--pk); box-shadow: 6px 6px 0 rgba(18, 6, 31, 0.85), 0 0 0 3px var(--sombra); image-rendering: pixelated; background: #05040c; }
+.hm3-shot img { display: block; width: 100%; height: auto; }
+.hm3-pie { font: 400 10px/1.3 var(--px); letter-spacing: 0.03em; color: var(--bl); text-shadow: var(--duro); margin-top: 10px; }
+.hm3-estaciones { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
+.hm3-estaciones .hm3-caja:nth-child(1) { --lamp: #ff5cc0; }
+.hm3-estaciones .hm3-caja:nth-child(2) { --lamp: #8fdcff; }
+.hm3-estaciones .hm3-caja:nth-child(3) { --lamp: #b48cff; }
+.hm3-estaciones .hm3-caja:nth-child(4) { --lamp: #ff8ad8; }
+.hm3-estaciones p { font-size: 18px; }
+
+/* ── Tesoros ────────────────────────────────────────────────────────── */
+.hm3-tesoros { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.hm3-sonar { position: relative; aspect-ratio: 1; max-width: 340px; margin: 4px auto 16px; border-radius: 50%; border: 3px solid var(--bl); overflow: hidden;
+  background: radial-gradient(circle, rgba(122, 70, 224, 0.25), rgba(10, 4, 26, 0.5) 70%); }
+.hm3-sonar::before { content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 23%, rgba(143, 220, 255, 0.35) 23% 23.8%),
+    linear-gradient(transparent 49.5%, rgba(143, 220, 255, 0.3) 49.5% 50.5%, transparent 50.5%),
+    linear-gradient(90deg, transparent 49.5%, rgba(143, 220, 255, 0.3) 49.5% 50.5%, transparent 50.5%); }
+.hm3-barrido { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, rgba(255, 92, 192, 0.5), rgba(255, 92, 192, 0) 20%, transparent); animation: hm3-gira 4s steps(48) infinite; }
+.hm3-eco { position: absolute; width: 12px; height: 12px; margin: -6px; background: #ffcc33; box-shadow: 3px 3px 0 var(--sombra); animation: hm3-ping 4s steps(1) infinite; }
+.hm3-ecos { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.hm3-ecos li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-left: 3px solid var(--pk); background: rgba(10, 4, 26, 0.45); font: 400 20px var(--vt); }
+.hm3-ecos b { font-weight: 400; color: var(--pk); text-shadow: var(--duro); }
+.hm3-ecos span { font: 400 10px/2 var(--px); letter-spacing: 0.02em; color: var(--bl); }
+
+/* ── Capturas ───────────────────────────────────────────────────────── */
+.hm3-galeria-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin-bottom: 26px; }
+.hm3-galeria-ctrl { display: flex; gap: 10px; justify-content: flex-end; margin: -70px clamp(4px, 3vw, 40px) 26px auto; max-width: 1240px; }
+.hm3-galeria-ctrl .hm3-boton { min-width: 52px; font-size: 14px; }
+.hm3-reel { display: flex; gap: 18px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 0 clamp(4px, 3vw, 40px) 18px; scrollbar-color: var(--gris) transparent; }
+.hm3-reel figure { flex: 0 0 min(78vw, 760px); scroll-snap-align: start; margin: 0; }
+.hm3-reel .hm3-shot { aspect-ratio: 16 / 9; }
+.hm3-reel img { width: 100%; height: 100%; object-fit: cover; }
+
+/* ── Registro (llamado en la portada) ───────────────────────────────── */
+.hm3-cta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: clamp(28px, 5vw, 72px); align-items: center; }
+.hm3-cta .hm3-boton { width: 100%; margin-top: 12px; min-height: 54px; }
+
+/* ── Fondo ──────────────────────────────────────────────────────────── */
+.hm3-fondo { min-height: 80vh; padding-top: clamp(40px, 8vh, 90px); }
+.hm3-fondo .hm3-caja { max-width: 440px; }
+.hm3-fondo .hm3-digitos { font-size: 40px; margin-bottom: 8px; }
+
+/* ── Página de registro ─────────────────────────────────────────────── */
+.hm3-reg { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; padding: clamp(24px, 6vh, 60px) 0 40px; }
+.hm3-reg .hm3-caja { margin-top: 26px; }
+.hm3-panel { display: grid; gap: 22px; }
+.hm3-panel .hm3-caja { margin-top: 0; }
+.hm3-paso { font: 400 10px/1.2 var(--px); color: var(--gris); text-shadow: var(--duro); margin-bottom: 6px; }
+.hm3-form { display: grid; gap: 12px; }
+.hm3-form label { display: grid; gap: 4px; font: 400 10px/1.3 var(--px); letter-spacing: 0.03em; color: var(--bl); text-shadow: var(--duro); }
+.hm3-form input[type='text'] { font: 400 21px/1 var(--vt); color: #fff; text-shadow: var(--duro); background: none; min-height: 44px; padding: 4px 6px; width: 100%; text-transform: uppercase;
+  border: 6px solid transparent; border-image: url('/hackmethon-3/marco-campo.svg') 3 fill / 6px / 0 stretch; border-radius: 0; }
+.hm3-form input[type='text']:focus { outline: 3px solid var(--pk); outline-offset: 0; }
+.hm3-form .hm3-check { display: flex; gap: 10px; align-items: flex-start; font: 400 18px/1.25 var(--vt); color: var(--claro); letter-spacing: 0; cursor: pointer; }
+.hm3-check input { width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--pk); flex: none; }
+.hm3-responsiva { font: 400 18px/1.3 var(--vt); color: var(--lila); text-shadow: var(--duro); }
+.hm3-responsiva summary { cursor: pointer; font: 400 11px/1.6 var(--px); color: var(--bl); }
+.hm3-responsiva ul { margin: 8px 0; padding-left: 20px; }
+.hm3-form .form-actions { display: grid; gap: 8px; }
+.hm3-form .form-status { margin: 0; min-height: 22px; font: 400 19px/1.2 var(--vt); color: var(--claro); text-shadow: var(--duro); }
+.hm3-form .form-status--error { color: #ff6a9a; }
+.hm3-equipos { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.hm3-equipo { padding: 10px 12px; background: rgba(10, 4, 26, 0.5); border-left: 3px solid var(--bl); }
+.hm3-equipo.lleno { border-left-color: var(--gris); opacity: 0.7; }
+.hm3-equipo-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.hm3-equipo-nombre { font: 700 14px/1.2 var(--px); color: #fff; text-shadow: 2px 2px 0 #5a1f9e; }
+.hm3-plazas { display: inline-flex; gap: 4px; }
+.hm3-plazas i { width: 12px; height: 12px; border: 2px solid var(--bl); }
+.hm3-plazas i.ocupada { background: var(--pk); border-color: var(--pk); box-shadow: var(--duro); }
+.hm3-equipo-gente { font: 400 18px/1.3 var(--vt); color: var(--lila); margin-top: 4px; }
+.hm3-equipo details { margin-top: 8px; }
+.hm3-equipo summary { cursor: pointer; font: 400 11px/1.6 var(--px); color: var(--pk); text-shadow: var(--duro); list-style: none; }
+.hm3-equipo summary::-webkit-details-marker { display: none; }
+.hm3-equipo details[open] summary { margin-bottom: 8px; }
+.hm3-clave { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; background: rgba(10, 4, 26, 0.6); border-left: 3px solid var(--pk); }
+.hm3-clave .hm3-digitos { font-size: 30px; letter-spacing: 0.06em; }
+.hm3-vacio { font: 400 19px/1.3 var(--vt); color: var(--gris); }
+.hm3-linea { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+
+@keyframes hm3-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0.12; } }
+@keyframes hm3-gira { to { transform: rotate(1turn); } }
+@keyframes hm3-ping { 0% { opacity: 1; } 60% { opacity: 0.25; } }
+
+@media (max-width: 1000px) {
+  .hm3-estaciones { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm3-est-top { grid-template-columns: 1fr; }
+}
+@media (max-width: 900px) {
+  .hm3-mision, .hm3-tesoros, .hm3-cta, .hm3-reg { grid-template-columns: 1fr; }
+  .hm3-baja { display: none; }
+  .hm3-galeria-ctrl { margin: 0 0 16px; justify-content: flex-start; padding: 0 clamp(4px, 3vw, 40px); }
+}
+@media (max-width: 600px) {
+  .hm3-medidor { width: 116px; padding: 4px 6px 6px; }
+  .hm3-medidor-zona { display: none; }
+  .hm3-medidor-cifra { font-size: 20px; }
+}
+@media (max-width: 560px) {
+  .hm3-estaciones { grid-template-columns: 1fr; }
+  .hm3-tarjeta .hm3-datos { grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (max-width: 420px) { .hm3-acciones { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  .hm3 *, .hm3 *::before, .hm3 *::after { animation: none !important; transition: none !important; }
+}

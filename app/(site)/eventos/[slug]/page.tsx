@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { PageShell, SubHead } from '@/components/Layout';
 import { TablaPosiciones } from '@/components/TablaPosiciones';
 import { Media } from '@/components/Brand';
@@ -15,6 +15,7 @@ import {
 import { leerContenido } from '@/lib/contenido-evento';
 import { fechaHora } from '@/lib/hora';
 import { headHack } from '@/lib/heads';
+import { HM2_SLUG, HM3_SLUG, rutaEdicion } from '@/lib/hm3';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -49,7 +50,9 @@ export default async function Page({ params }: Props) {
   if (!ev) notFound();
   const c = leerContenido(ev.contenido);
   const head = headHack(ev.nombre, `${CODIGO[ev.tipo]}-${String(ev.numero ?? 0).padStart(2, '0')}`);
-  const back = ev.tipo === 'hackmethon' ? { href: '/hackmethon', label: 'HackMeThon' } : { href: '/eventos', label: 'Eventos' };
+  // El HackMeThon 3 tiene su propia página (/hackmethon) hasta que termine; aquí queda su resumen después.
+  if (ev.slug === HM3_SLUG && ev.estado !== 'finalizada') redirect('/hackmethon');
+  const back = ev.tipo === 'hackmethon' ? { href: ev.slug === HM2_SLUG ? '/hackmethon2' : '/hackmethon', label: 'HackMeThon' } : { href: '/eventos', label: 'Eventos' };
 
   if (ev.estado === 'finalizada') {
     const [fases, tabla, { data: fotos }] = await Promise.all([
@@ -79,7 +82,7 @@ export default async function Page({ params }: Props) {
               {ev.sede && <div><dt>Sede</dt><dd>{ev.sede}</dd></div>}
               <div><dt>Inscritos</dt><dd>{inscritos.equipos} equipos · {inscritos.personas} personas</dd></div>
             </dl>
-            <div className="row-actions"><Link className="btn btn--accent btn--lg" href="/hackmethon#registro">Ir al registro ▸</Link></div>
+            <div className="row-actions"><Link className="btn btn--accent btn--lg" href={rutaEdicion(ev.slug)}>Ir al registro ▸</Link></div>
           </div>
           <MonitorVital inicio={ev.inicia_en} fin={ev.termina_en} titulo={`Paciente ${ev.numero ?? ''}.0 · ECG`} />
         </div>

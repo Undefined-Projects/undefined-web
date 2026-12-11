@@ -1,0 +1,15 @@
+Fuentes incrustadas (subconjunto latino, formato WOFF2), todas bajo SIL Open Font License 1.1
+(https://openfontlicense.org). Se pueden usar, incrustar y redistribuir libremente con el proyecto.
+
+- Montserrat (600, 800) — Copyright 2011 The Montserrat Project Authors
+  https://github.com/JulietaUla/Montserrat
+- Qwigley (400) — Copyright 2011 The Qwigley Project Authors
+  https://github.com/googlefonts/qwigley
+
+Archivos obtenidos de los paquetes npm @fontsource/montserrat y @fontsource/qwigley.
+
+- VT323 (400) — Copyright 2011, The VT323 Project Authors (peter.hull@oikoi.com)
+  https://github.com/phoikoi/VT323 — paquete npm @fontsource/vt323 (interfaz estilo CRT)
+
+- Silkscreen (400, 700) — Copyright 2001 The Silkscreen Project Authors
+  https://github.com/googlefonts/silkscreen — paquete npm @fontsource/silkscreen

@@ -63,7 +63,9 @@ Copia las llaves que imprime `supabase start` a `.env.local` (ver `.env.example`
 |---|---|
 | `/registro`, `/entrar`, `/cuenta` | Cuenta, datos personales (privados), perfil público, editor de avatar 16×16 e historial |
 | `/eventos` | Próximos y pasados de todos los tipos (sale de la base de datos) |
-| `/hackmethon` | **Página pública de registro** de la edición vigente (expediente completo + registro), las ediciones y la tabla histórica |
+| `/hackmethon` | **HackMeThon 3 · Below Surface**: landing con el fondo animado del juego (la página entera es una inmersión hasta el lecho de la Fosa 09). Fecha, sede, cupo y estado salen del evento `hackmethon-3` en /admin |
+| `/hackmethon/registro` | Registro del HackMeThon 3: cuenta de Undefined → inscripción individual (responsiva) → elegir un equipo de la lista y escribir su clave, o fundar uno y compartir la clave. Equipos de exactamente 3 |
+| `/hackmethon2` | Página del HackMeThon 2 (antes en /hackmethon), todas las ediciones y la tabla histórica |
 | `/eventos/<slug>` | Antes: info e inscripción (los HackMeThon mandan a /hackmethon). **Después (estado Finalizado): resumen** con cifras, podio, crónica, galería y resultados |
 | `/hackers/<usuario>` | Perfil público con sus ediciones y lugares |
 | `/comunidad` | Mundo 2D: cada persona es una bolita con su @usuario; las líneas unen a quienes hicieron equipo. Cada quien decide si aparece desde su cuenta |
@@ -71,6 +73,8 @@ Copia las llaves que imprime `supabase start` a `.env.local` (ver `.env.example`
 | `/constancias/<folio>` · `/verificar/<folio>` | Constancia PDF (solo quien asistió) y su verificación pública |
 
 **Datos personales** (nombre completo, nacimiento, CURP, CP, teléfono, correo, género, ocupación y datos escolares) viven en una tabla aparte que solo ven la persona y los organizadores; son obligatorios para inscribirse. Falta redactar el aviso de privacidad real en `/privacidad`.
+
+**HackMeThon 3 · Below Surface:** la edición se crea con la migración `20261211000000_hackmethon3.sql` en estado *Próxima* (equipos de 3). Para abrir el registro, en /admin cambia el estado a *Inscripciones* y captura fecha, sede y cupo. El flujo usa la tabla `sin_equipo` como "inscritos sin equipo" y las funciones `fundar_equipo`, `unirse_por_lista` y `dejar_equipo`. Código de la página: `app/(site)/hackmethon/` (estilos en `hm3.css`), `components/hm3/` (el fondo WebGL sale del juego HackMeThon_3) y `lib/hm3.ts`; capturas en `public/hackmethon-3/`.
 
 **Avatares:** pixel art de 16×16 con una paleta fija de 15 colores + transparente (`lib/avatar.ts`). Se guardan como 256 caracteres hex en `perfiles.avatar`; no cambies el orden de la paleta o los avatares guardados cambiarán de color.
 
