@@ -71,6 +71,7 @@ export default async function Page() {
                 <a className="hm3-boton hm3-boton--2" href="#mision">VER MISIÓN</a>
               </div>
             </div>
+            <div className="hm3-org"><small>ORGANIZA</small><img className="hm3-logo" src="/apiwars/undefined-events.webp" alt="undefined_events" width={228} height={40} /></div>
           </div>
         </div>
         <a className="hm3-baja" href="#mision">▼ DESPLAZA PARA SUMERGIRTE</a>
@@ -153,6 +154,7 @@ export default async function Page() {
             <h2>Arma tu tripulación de tres y regístrala.</h2>
             <p className="hm3-lead">Te registras con tu cuenta de Undefined, la misma para todos los eventos. Primero te inscribes tú; luego eliges tu equipo de la lista y escribes la clave que te compartió su capitán, o fundas el tuyo.</p>
             <p className="hm3-lead">Cada tripulante juega desde su laptop, así que no se comparten computadoras.</p>
+            <div className="hm3-org hm3-org--firma"><small>ORGANIZA LA EXPEDICIÓN</small><img className="hm3-logo" src="/apiwars/undefined-events.webp" alt="undefined_events" width={297} height={52} /></div>
           </div>
           <div className="hm3-caja">
             <div className="hm3-barra"><span><span className="hm3-led" />FICHA</span><span>FOSA 09</span></div>

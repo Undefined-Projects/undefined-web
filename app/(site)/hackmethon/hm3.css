@@ -77,6 +77,10 @@
 .hm3 h1 { font: 800 clamp(52px, 6.4vw, 104px)/0.9 var(--tit); letter-spacing: -0.015em; color: #fff; text-shadow: 0 6px 40px rgba(10, 6, 20, 0.55); margin: 0; text-transform: none; }
 .hm3-tag { margin: 0.7em 0 0; max-width: 32em; font: 400 clamp(11px, 1vw, 14px)/1.5 var(--px); letter-spacing: 0.04em; color: var(--bl); text-shadow: var(--duro); }
 .hm3-tarjeta { margin-top: clamp(20px, 3vh, 34px); }
+.hm3-org { display: flex; flex-direction: column; align-items: flex-start; gap: 9px; margin-top: 18px; }
+.hm3-org--firma { margin-top: 24px; }
+.hm3-org small { display: block; font: 400 10px/1.2 var(--px); letter-spacing: 0.04em; color: var(--pk); text-shadow: var(--duro); white-space: nowrap; }
+.hm3-logo { display: block; width: auto; max-width: 100%; filter: drop-shadow(2px 2px 0 var(--sombra)); }
 .hm3-tarjeta .hm3-digitos { font-size: clamp(40px, 4.6vw, 58px); display: flex; justify-content: center; }
 .hm3-grabado { font: 400 11px/1.4 var(--px); letter-spacing: 0.04em; text-align: center; color: var(--bl); text-shadow: var(--duro); margin: 6px 0 12px; }
 .hm3-tarjeta .hm3-datos { grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); }

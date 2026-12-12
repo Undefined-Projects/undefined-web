@@ -82,7 +82,8 @@ export default async function Page() {
 
       <section className="alm-sec alm-portada" id="inicio">
         <div className="alm-wrap">
-          <p className="alm-kick">Undefined presenta · ciberseguridad y acertijos en dos fases</p>
+          <div className="alm-org"><img src="/apiwars/undefined-events.webp" alt="undefined_events" width={228} height={40} /></div>
+          <p className="alm-kick">Presenta · ciberseguridad y acertijos en dos fases</p>
           <h1>A Lovecraftian Mystery<i>Lo que no está muerto puede yacer eternamente</i></h1>
           <p className="alm-lead">Sistemas que no deberían existir guardan los secretos de un autor que murió casi desconocido. Infíltrate, rompe cifrados, recupera archivos y sigue el rastro de H. P. Lovecraft de un servidor a otro hasta llegar a la respuesta.</p>
           <div className="alm-fila">
@@ -204,6 +205,7 @@ export default async function Page() {
             <h2>Abre el expediente antes de que se cierre.</h2>
             <p className="alm-sub" style={{ fontSize: 19, marginTop: 18 }}>No necesitas haber leído a Lovecraft ni tener experiencia en ciberseguridad: durante noviembre habrá material y talleres para aprender desde cero. Solo trae curiosidad, paciencia y ganas de seguir un rastro hasta el final.</p>
             <p className="alm-sub">Te registras con tu cuenta de Undefined, la misma para todos los eventos.</p>
+            <div className="alm-org alm-org--firma"><small>Organiza</small><img src="/apiwars/undefined-events.webp" alt="undefined_events" width={297} height={52} /></div>
           </div>
           <Ficha sede={sede} modalidad={modalidad}>
             <Link className="alm-boton" href={registro}>{abiertas ? 'Ir al registro' : 'Crear mi cuenta · El registro abre pronto'}</Link>
