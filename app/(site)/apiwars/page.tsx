@@ -7,7 +7,7 @@ import { Terminal, type Linea } from '@/components/apiwars/Terminal';
 import { BOT_PIEZAS, mapaArena } from '@/components/apiwars/pixel';
 import { Digitos } from '@/components/hm3/Digitos';
 import { fuentesHM3 } from '@/components/hm3/fuentes';
-import { APW_SLUG, getAPW } from '@/lib/apiwars';
+import { getAPW } from '@/lib/apiwars';
 import { fechaCorta } from '@/lib/hora';
 
 export const revalidate = 60;
@@ -82,7 +82,7 @@ const LogoUndefined = ({ alto }: { alto: number }) => <img className="apw-logo" 
  * /apiwars — Minecraft APIs Wars: taller de AWS y APIs (AWS UACH) y, acto seguido, el concurso (Undefined).
  * La página entera es una excavación: el fondo (components/apiwars/MundoMinero) baja con el scroll hasta el bedrock.
  * Fecha, sede, cupo, tamaño de equipo y estado salen del evento "minecraft-apis-wars" (se editan en /admin);
- * lo que falte dice "por definir". Las inscripciones usan el flujo general de /eventos/minecraft-apis-wars.
+ * lo que falte dice "por definir". El registro está en /apiwars/registro.
  */
 export default async function Page() {
   const ev = await getAPW();
@@ -91,7 +91,7 @@ export default async function Page() {
   const sede = ev?.sede?.toUpperCase() ?? null;
   const equipo = abiertas && ev ? (ev.equipo_min === ev.equipo_max ? `${ev.equipo_max} PERSONAS` : `DE ${ev.equipo_min} A ${ev.equipo_max} PERSONAS`) : null;
   const cupo = ev?.cupo ? `${ev.cupo} EQUIPOS` : null;
-  const registro = abiertas ? `/eventos/${APW_SLUG}` : '/registro?next=/apiwars';
+  const registro = '/apiwars/registro';
   const mapa = mapaArena();
 
   return (

@@ -8,6 +8,7 @@ import { BOT_PIEZAS, fbm, hash, noise } from './pixel';
  * Al hacer scroll, el bot del EQUIPO-07 cava un túnel desde el pasto hasta el bedrock (Y −64),
  * pasando por piedra, cuevas, deepslate, vetas que brillan en la oscuridad y lava.
  * Con `medidor` muestra la coordenada Y del bot abajo a la derecha (como el medidor de profundidad del HackMeThon 3).
+ * Con `fijo` (0..1): escena quieta a esa profundidad, sin depender del scroll (la usa el registro).
  */
 
 const B = 8, TOP = 118, BOT = -80;
@@ -28,7 +29,7 @@ const ZONAS: [number, string][] = [[60, 'SUPERFICIE'], [0, 'CAPA DE PIEDRA'], [-
 const ECOS: [number, string][] = [[61, ''], [34, 'MINERAL: CARBÓN'], [10, 'MINERAL: HIERRO'], [-12, 'ECO: CUEVA'], [-32, 'MINERAL: ORO'], [-50, 'MINERAL: DIAMANTE'], [-62.5, 'CALOR: LAVA'], [-999, 'NO SE PUEDE CAVAR MÁS']];
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
-export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07' }: { medidor?: boolean; equipo?: string }) {
+export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07', fijo }: { medidor?: boolean; equipo?: string; fijo?: number }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const sombra = useRef<HTMLDivElement>(null);
   const etiqueta = useRef<HTMLDivElement>(null);
@@ -202,7 +203,7 @@ export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07' }: { medidor
     let F = 0, tPrev = 0, last = 0, raf = 0, lastY: number | null = null;
     const t0 = performance.now();
     const total = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
-    const target = () => Math.min(1, scrollY / total());
+    const target = () => (fijo !== undefined ? fijo : Math.min(1, scrollY / total()));
     const ease = (f: number) => (f < 0.02 ? 0 : Math.pow((f - 0.02) / 0.98, 1.1));
     const botYAt = (f: number) => { const s = surf[sc] + 1; return s + (-63 - s) * ease(f); };
 
@@ -358,7 +359,7 @@ export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07' }: { medidor
       cancelAnimationFrame(raf);
       removeEventListener('resize', resize);
     };
-  }, []);
+  }, [fijo]);
 
   return (
     <>

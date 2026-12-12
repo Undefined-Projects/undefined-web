@@ -19,6 +19,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Solo donde hay sesión: cuentas, HackMeThon, perfiles y admin.
-  matcher: ['/entrar', '/registro', '/cuenta/:path*', '/hackmethon/:path*', '/hackmethon2', '/hackers/:path*', '/admin/:path*', '/comunidad', '/eventos/:path+', '/constancias/:path*'],
+  // Solo donde hay sesión: cuentas, HackMeThon, registro de APIs Wars, perfiles y admin.
+  matcher: ['/entrar', '/registro', '/cuenta/:path*', '/hackmethon/:path*', '/hackmethon2', '/apiwars/registro', '/hackers/:path*', '/admin/:path*', '/comunidad', '/eventos/:path+', '/constancias/:path*'],
 };
