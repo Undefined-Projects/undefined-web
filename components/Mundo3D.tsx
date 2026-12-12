@@ -166,7 +166,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
     nivel: 'linterna' as Nivel, x: INICIO_LINTERNA.x, y: INICIO_LINTERNA.y, ang: INICIO_LINTERNA.ang, pitch: 0, bob: 0, paso: 0,
     teclas: new Set<string>(), giroMouse: 0, pitchMouse: 0, palanca: { x: 0, y: 0 }, giroTactil: 0, pitchTactil: 0,
     mapa: false, modo: 'inicio' as Modo, aviso: null as Interactivo, zona: '', t: 0,
-    rayo: 0, proximoRayo: 3, rayoX: W0 / 2, rayoSemilla: 1, fundido: 0, vioBalcon: false, vioHM: false, msDibujo: 0, bajoEscala: false,
+    rayo: 0, proximoRayo: 3, rayoX: W0 / 2, rayoSemilla: 1, fundido: 0, vioBalcon: false, vioHM: false, msDibujo: 0, bajoEscala: false, sinMira: false,
   });
 
   const [terminal, setTerminal] = useState<Terminal | null>(null);
@@ -1129,7 +1129,7 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         }
       }
       // ── Mira
-      for (let i = -3 * B; i < 4 * B; i++) if (i < -B || i >= 2 * B) for (let j = 0; j < B; j++) { buf[(H / 2 + j) * W + W / 2 + i] = 0xffba39fa; buf[(H / 2 + i) * W + W / 2 + j] = 0xffba39fa; }
+      if (!s.sinMira) for (let i = -3 * B; i < 4 * B; i++) if (i < -B || i >= 2 * B) for (let j = 0; j < B; j++) { buf[(H / 2 + j) * W + W / 2 + i] = 0xffba39fa; buf[(H / 2 + i) * W + W / 2 + j] = 0xffba39fa; }
       // ── Minimapa (en el islote)
       if (s.mapa && s.nivel === 'isla') {
         const e = B, ox = W - ANCHO * e - 6 * B, oy = 6 * B; // 1 pixel lógico por celda: el mapa ya es de 96×64
@@ -1205,6 +1205,8 @@ export function Mundo3D({ comunidad, equiposHM = [], casas = [] }: { comunidad: 
         return Object.fromEntries(TRAMOS.map((k, i) => [k, +(tramos[i] / n).toFixed(2)]));
       };
       w.__faro = s; w.__faroEscala = setEscala;
+      /** Dibuja un solo cuadro desde una pose (para capturas y video cuadro por cuadro). */
+      (w as unknown as { __faroCuadro: (pose: Partial<typeof s>) => void }).__faroCuadro = (pose) => { Object.assign(s, pose, { rayo: 0, fundido: 0 }); dibujar(); };
       /** Banco de pruebas: milisegundos por cuadro desde cada pose (para comparar optimizaciones). */
       w.__faroBanco = (poses, n = 40) => poses.map((p) => {
         Object.assign(s, p, { rayo: 0, fundido: 0 });
