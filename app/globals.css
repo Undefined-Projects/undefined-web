@@ -425,6 +425,14 @@ html.is-staging .crt-barrido, html.is-staging .crt-bloom { animation-play-state:
 .past { grid-column: 8 / span 5; padding: 22px; display: flex; flex-direction: column; gap: 14px; }
 .event-row { display: flex; align-items: center; gap: 18px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
 .event-row:last-child { border-bottom: 0; }
+/* Arte del evento (contenido.carrusel) de fondo en su renglón */
+.event--arte { position: relative; overflow: hidden; isolation: isolate; }
+.event-row.event--arte { min-height: 112px; margin-top: 12px; padding: 16px 18px; border: 1px solid var(--rule); background: rgba(10, 4, 20, 0.55); }
+.event-row.event--arte:last-child { border-bottom: 1px solid var(--rule); }
+.event-arte { position: absolute; inset: 0 0 0 auto; z-index: -1; width: min(78%, 620px); height: 100%; object-fit: cover; object-position: center 34%; opacity: 0.85; image-rendering: pixelated; pointer-events: none;
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 38%, #000 70%); }
+.event--arte .event-row-text strong, .event--arte .event-row-text span { text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+@media (max-width: 767px) { .event-arte { width: 100%; opacity: 0.5; mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.35) 0%, #000 60%); } }
 .event-row-text { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .event-row-text strong { font: 600 16px var(--f-mono); text-transform: uppercase; color: var(--phos-hi); }
 .event-row-text span { font-size: 14px; color: var(--phos-dim); }
