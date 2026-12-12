@@ -16,6 +16,7 @@ import { leerContenido } from '@/lib/contenido-evento';
 import { fechaHora } from '@/lib/hora';
 import { headHack } from '@/lib/heads';
 import { HM2_SLUG, HM3_SLUG, rutaEdicion } from '@/lib/hm3';
+import { APW_RUTA, APW_SLUG } from '@/lib/apiwars';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -52,7 +53,10 @@ export default async function Page({ params }: Props) {
   const head = headHack(ev.nombre, `${CODIGO[ev.tipo]}-${String(ev.numero ?? 0).padStart(2, '0')}`);
   // El HackMeThon 3 tiene su propia página (/hackmethon) hasta que termine; aquí queda su resumen después.
   if (ev.slug === HM3_SLUG && ev.estado !== 'finalizada') redirect('/hackmethon');
-  const back = ev.tipo === 'hackmethon' ? { href: ev.slug === HM2_SLUG ? '/hackmethon2' : '/hackmethon', label: 'HackMeThon' } : { href: '/eventos', label: 'Eventos' };
+  // Minecraft APIs Wars vive en /apiwars mientras es Próxima; al abrir inscripciones, aquí queda su registro por equipos.
+  if (ev.slug === APW_SLUG && ev.estado === 'proxima') redirect(APW_RUTA);
+  const back = ev.tipo === 'hackmethon' ? { href: ev.slug === HM2_SLUG ? '/hackmethon2' : '/hackmethon', label: 'HackMeThon' }
+    : ev.slug === APW_SLUG ? { href: APW_RUTA, label: 'APIs Wars' } : { href: '/eventos', label: 'Eventos' };
 
   if (ev.estado === 'finalizada') {
     const [fases, tabla, { data: fotos }] = await Promise.all([

@@ -5,7 +5,7 @@ import { clean } from '@/lib/mail';
 import type { FormState } from './cuenta';
 
 const err = (e: { message?: string } | null) => ({ error: e?.message ?? 'Algo salió mal. Intenta de nuevo.' });
-const refrescar = (slug: string) => { revalidatePath(`/eventos/${slug}`); revalidatePath('/eventos'); revalidatePath('/hackmethon'); revalidatePath('/hackmethon2'); revalidatePath('/comunidad'); };
+const refrescar = (slug: string) => { revalidatePath(`/eventos/${slug}`); revalidatePath('/eventos'); revalidatePath('/hackmethon'); revalidatePath('/hackmethon2'); revalidatePath('/apiwars'); revalidatePath('/comunidad'); };
 /** La responsiva es obligatoria para cualquier forma de inscripción. */
 const responsiva = (fd: FormData) => fd.get('responsiva') === 'on';
 

@@ -2,13 +2,15 @@ import 'server-only';
 import { createClient } from './supabase/server';
 import { publicClient } from './supabase/public';
 import { getEvento, getMiInscripcion, type Evento } from './eventos';
+import { APW_RUTA, APW_SLUG } from './apiwars';
 
 /** HackMeThon 3 · Below Surface vive en /hackmethon; el HackMeThon 2 se mudó a /hackmethon2. */
 export const HM3_SLUG = 'hackmethon-3';
 export const HM2_SLUG = 'hackmethon-2';
 
-/** Ruta pública de cada edición con página propia (las demás van a /eventos/<slug>). */
-export const rutaEdicion = (slug: string) => (slug === HM3_SLUG ? '/hackmethon' : slug === HM2_SLUG ? '/hackmethon2' : `/eventos/${slug}`);
+/** Ruta pública de cada evento con página propia (los demás van a /eventos/<slug>). */
+export const rutaEdicion = (slug: string) =>
+  slug === HM3_SLUG ? '/hackmethon' : slug === HM2_SLUG ? '/hackmethon2' : slug === APW_SLUG ? APW_RUTA : `/eventos/${slug}`;
 
 /** La edición; si la base no responde, la página se muestra igual con "por definir". */
 export async function getHM3(): Promise<Evento | null> {
