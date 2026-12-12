@@ -202,7 +202,11 @@ export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07', fijo }: { m
 
     let F = 0, tPrev = 0, last = 0, raf = 0, lastY: number | null = null;
     const t0 = performance.now();
-    const total = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    // El alto de la página se mide cuando cambia (no en cada cuadro: leerlo obliga al navegador a recalcular la página).
+    let alto = 1, cw = 1, ch = 1;
+    const medir = () => { alto = Math.max(1, document.documentElement.scrollHeight - innerHeight); cw = canvas.clientWidth; ch = canvas.clientHeight; };
+    const total = () => alto;
+    let anchoBarra = '', opSombra = '', posEtiqueta = '';
     const target = () => (fijo !== undefined ? fijo : Math.min(1, scrollY / total()));
     const ease = (f: number) => (f < 0.02 ? 0 : Math.pow((f - 0.02) / 0.98, 1.1));
     const botYAt = (f: number) => { const s = surf[sc] + 1; return s + (-63 - s) * ease(f); };
@@ -240,8 +244,10 @@ export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07', fijo }: { m
         if (eco.current && eco.current.textContent !== e) eco.current.textContent = e;
       }
       const f = target();
-      if (barra.current) barra.current.style.width = (f * 100).toFixed(1) + '%';
-      if (sombra.current) sombra.current.style.opacity = (Math.min(1, scrollY / innerHeight) * 0.18 + f * 0.12).toFixed(3);
+      const ancho = (f * 100).toFixed(1) + '%';
+      if (barra.current && ancho !== anchoBarra) barra.current.style.width = anchoBarra = ancho;
+      const op = (Math.min(1, scrollY / innerHeight) * 0.18 + f * 0.12).toFixed(3);
+      if (sombra.current && op !== opSombra) sombra.current.style.opacity = opSombra = op;
     };
 
     const draw = (now: number) => {
@@ -299,7 +305,8 @@ export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07', fijo }: { m
       // Bot, su etiqueta y las chispas
       const bx = sc * B - 1, by = Math.round(feet - cam - 16);
       drawBot(bx, by, t, moving);
-      if (etiqueta.current) etiqueta.current.style.transform = `translate(${Math.round(((bx + 4) * canvas.clientWidth) / W)}px,${Math.round((by * canvas.clientHeight) / H) - 26}px) translateX(-50%)`;
+      const pos = `translate(${Math.round(((bx + 4) * cw) / W)}px,${Math.round((by * ch) / H) - 26}px) translateX(-50%)`;
+      if (etiqueta.current && pos !== posEtiqueta) etiqueta.current.style.transform = posEtiqueta = pos;
       if (moving && !reduce && botY > -63) {
         const tp = grid[(TOP - Math.floor(botY - 0.001)) * cols + sc] || STONE, pal = P[tp] ?? ORE[tp] ?? P[STONE];
         for (let k = 0; k < 2; k++) parts.push({ x: bx + 4, y: by + 16, vx: (Math.random() - 0.5) * 40, vy: -20 - Math.random() * 30, l: 0.6, c: `rgb(${pal[k].join(',')})` });
@@ -353,10 +360,17 @@ export function MundoMinero({ medidor = false, equipo = 'EQUIPO-07', fijo }: { m
     };
 
     resize();
+    medir();
+    // La página cambia de alto al cargar fuentes e imágenes o al girar el teléfono: se vuelve a medir solo entonces.
+    const ro = new ResizeObserver(medir);
+    ro.observe(document.body);
     raf = requestAnimationFrame(draw);
     addEventListener('resize', resize);
+    addEventListener('resize', medir);
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
+      removeEventListener('resize', medir);
       removeEventListener('resize', resize);
     };
   }, [fijo]);

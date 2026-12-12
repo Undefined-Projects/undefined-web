@@ -10,7 +10,6 @@ import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { SECTIONS, sectionIndexOf } from '@/lib/sections';
 import { SectionLink } from './SectionLink';
-import { createClient } from '@/lib/supabase/client';
 import { rutaDeVisita } from '@/lib/visitas';
 import { AccountChip } from './AccountChip';
 
@@ -103,8 +102,16 @@ function useVisitas(pathname: string) {
       } catch { contar = true; }
     }
     let vivo = true;
-    createClient().rpc('registrar_visita', { p_ruta: ruta ?? '/', p_contar: contar })
-      .then(({ data }) => { if (vivo && typeof data === 'number') setTotal(data); });
+    // Petición directa a la función pública (no necesita sesión): así el sitio no carga la librería de Supabase en cada página.
+    const llave = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!;
+    fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/registrar_visita`, {
+      method: 'POST', keepalive: true,
+      headers: { apikey: llave, Authorization: `Bearer ${llave}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_ruta: ruta ?? '/', p_contar: contar }),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => { if (vivo && typeof data === 'number') setTotal(data); })
+      .catch(() => {});
     return () => { vivo = false; };
   }, [pathname]);
   return total;

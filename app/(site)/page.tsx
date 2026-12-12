@@ -15,6 +15,15 @@ import { PixelAvatar } from '@/components/PixelAvatar';
 import { Tile } from '@/components/Tile';
 import { Footer } from '@/components/Layout';
 
+/**
+ * Foto del equipo a su tamaño real (40px, con versión 2x) en vez del original de 800px, usando el optimizador de imágenes de Next.
+ * Se arma la URL a mano (y no con next/image) para no sumar JavaScript al navegador por ocho miniaturas.
+ */
+const miniatura = (src: string) => {
+  const url = (w: number) => `/_next/image?url=${encodeURIComponent(src)}&w=${w}&q=75`;
+  return { src: url(96), srcSet: `${url(48)} 1x, ${url(96)} 2x`, width: 40, height: 40, loading: 'lazy' as const, decoding: 'async' as const };
+};
+
 export default async function Home() {
   const [sitio, eventos, equipo, aliados, hm2] = await Promise.all([
     getSitio(), getAgenda(), getEquipo(), getAliados(), getEvento('hackmethon-2'),
@@ -87,7 +96,7 @@ export default async function Home() {
           <div className="mini-people">
             {equipo.map((p) => (
               <div key={p.slug} className="mini-person">
-                {p.foto ? <img src={p.foto} alt="" /> : <span className="mini-avatar" />}
+                {p.foto ? <img {...miniatura(p.foto)} alt="" /> : <span className="mini-avatar" />}
                 <div><strong>{p.nombre}</strong><small>{p.rol}</small></div>
               </div>
             ))}
@@ -96,7 +105,7 @@ export default async function Home() {
 
         <Tile area="ali" lines={S[7].lines} glyph="aliados" href={S[7].path}>
           <div className="mini-logos">
-            {aliados.slice(0, 6).map((a) => (a.logo ? <img key={a.slug} src={a.logo} alt={a.nombre} /> : <span key={a.slug} className="mini-logo mono">[logo]</span>))}
+            {aliados.slice(0, 6).map((a) => (a.logo ? <img key={a.slug} src={a.logo} alt={a.nombre} loading="lazy" decoding="async" /> : <span key={a.slug} className="mini-logo mono">[logo]</span>))}
           </div>
         </Tile>
 

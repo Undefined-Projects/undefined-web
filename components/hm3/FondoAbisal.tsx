@@ -71,7 +71,10 @@ export function FondoAbisal({ fijo, medidor = false }: { fijo?: number; medidor?
       canvas.height = Math.max(2, Math.ceil(h / px));
       last = 0;
     };
-    const total = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    // El alto de la página se mide cuando cambia (no en cada cuadro ni en cada evento de scroll: leerlo obliga a recalcular la página).
+    let alto = 1;
+    const medir = () => { alto = Math.max(1, document.documentElement.scrollHeight - innerHeight); };
+    const total = () => alto;
     const targetT = () => {
       if (fijo !== undefined) return 2 + 4.2 * fijo;
       const s = scrollY, first = innerHeight * 1.1, tot = total();
@@ -122,13 +125,17 @@ export function FondoAbisal({ fijo, medidor = false }: { fijo?: number; medidor?
     };
 
     resize();
+    medir();
     hud();
+    const ro = new ResizeObserver(() => { medir(); hud(); });
+    ro.observe(document.body);
     raf = requestAnimationFrame(draw);
-    const onResize = () => { resize(); hud(); };
+    const onResize = () => { resize(); medir(); hud(); };
     addEventListener('resize', onResize);
     addEventListener('scroll', hud, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
       removeEventListener('resize', onResize);
       removeEventListener('scroll', hud);
       gl?.getExtension('WEBGL_lose_context')?.loseContext();

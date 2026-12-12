@@ -144,7 +144,7 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
     const cv = canvas.current;
     if (!cv) return;
     const ctx = cv.getContext('2d')!;
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     // Cámara: se acerca suave al destino (búsqueda / "¿dónde estoy?").
     if (s.destino) {
       const d = s.destino;
@@ -232,7 +232,7 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
       // y, si se mide a media animación, el mapa se queda dibujado en un cuarto del espacio.
       const r = { width: el.clientWidth, height: el.clientHeight };
       if (!r.width || !r.height) return;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(2, window.devicePixelRatio || 1); // tope 2: en teléfonos 3x el lienzo pesaba más del doble sin verse mejor
       s.W = r.width; s.H = r.height;
       cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
       cv.style.width = `${r.width}px`; cv.style.height = `${r.height}px`;
@@ -249,17 +249,24 @@ export function Mundo({ nodos, enlaces, yo }: { nodos: NodoMundo[]; enlaces: [nu
       s.cam.k = Math.min(1.2, Math.max(0.3, Math.min(s.W / (x1 - x0), s.H / (y1 - y0))));
     }
 
-    let raf = 0;
+    let raf = 0, cuadro = 0, uso = performance.now(), aLaVista = true;
     const loop = () => {
-      if (!reduce) paso();
-      dibujar();
       raf = requestAnimationFrame(loop);
+      if (!reduce) paso();
+      // En reposo (nadie lo toca y la cámara no viaja) se dibuja a la mitad de cuadros: la deriva es lenta y no se nota.
+      if (!s.destino && performance.now() - uso > 1500 && (cuadro++ & 1)) return;
+      dibujar();
     };
-    // Pausa cuando la pestaña no se ve.
-    const vis = () => { cancelAnimationFrame(raf); if (!document.hidden) raf = requestAnimationFrame(loop); };
+    const usar = () => { uso = performance.now(); };
+    const USOS = ['pointerdown', 'pointermove', 'wheel', 'keydown'] as const;
+    USOS.forEach((n) => el.addEventListener(n, usar, { passive: true }));
+    // Pausa cuando la pestaña no se ve o el mapa quedó fuera de la pantalla (la página sigue hacia abajo).
+    const vis = () => { cancelAnimationFrame(raf); if (!document.hidden && aLaVista) raf = requestAnimationFrame(loop); };
+    const io = new IntersectionObserver(([e]) => { aLaVista = e.isIntersecting; vis(); });
+    io.observe(el);
     document.addEventListener('visibilitychange', vis);
     raf = requestAnimationFrame(loop);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', vis); };
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); USOS.forEach((n) => el.removeEventListener(n, usar)); document.removeEventListener('visibilitychange', vis); };
   }, [paso, dibujar, nodos.length, yo]);
 
   // ── Interacción ──────────────────────────────────────────────

@@ -159,7 +159,10 @@ export function Abismo({ cordura = false, fijo }: { cordura?: boolean; fijo?: nu
       if (susurro.current && susurro.current.textContent !== s) susurro.current.textContent = s;
     };
 
-    const total = () => Math.max(1, document.documentElement.scrollHeight - innerHeight);
+    // El alto de la página se mide cuando cambia (no en cada cuadro: leerlo obliga al navegador a recalcular la página).
+    let alto = 1;
+    const medir = () => { alto = Math.max(1, document.documentElement.scrollHeight - innerHeight); };
+    const total = () => alto;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       if (document.hidden || !W || now - last < 33) return;
@@ -232,11 +235,17 @@ export function Abismo({ cordura = false, fijo }: { cordura?: boolean; fijo?: nu
     const onResize = () => { clearTimeout(rt); rt = window.setTimeout(build, 120); };
     const onMove = (e: PointerEvent) => { mx = e.clientX / innerWidth; my = e.clientY / innerHeight; };
     build();
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(document.body);
+    addEventListener('resize', medir);
     raf = requestAnimationFrame(draw);
     addEventListener('resize', onResize);
     addEventListener('pointermove', onMove, { passive: true });
     return () => {
       cancelAnimationFrame(raf);
+      ro.disconnect();
+      removeEventListener('resize', medir);
       clearTimeout(rt);
       removeEventListener('resize', onResize);
       removeEventListener('pointermove', onMove);

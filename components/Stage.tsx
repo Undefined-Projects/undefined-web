@@ -46,16 +46,23 @@ export function Stage({ children, chrome }: { children: ReactNode; chrome?: Reac
   useEffect(() => clear, []);
 
   // Precarga y decodifica los pictogramas de las vistas previas para que estén listos en la primera transición.
+  // Se piden al primer indicio de que alguien va a navegar (pasar el cursor, tocar o enfocar un enlace interno),
+  // no en cada visita: quien solo lee una página no los descarga.
   useEffect(() => {
-    const load = () => SECTIONS.forEach((sec) => {
-      if (!sec.glyph) return;
-      const img = new Image();
-      img.src = glyphImage(sec.glyph);
-      img.decode?.().catch(() => {});
-    });
-    if (typeof window.requestIdleCallback === 'function') { const h = window.requestIdleCallback(load, { timeout: 4000 }); return () => window.cancelIdleCallback(h); }
-    const t = window.setTimeout(load, 1500);
-    return () => clearTimeout(t);
+    const EVENTOS = ['pointerover', 'touchstart', 'focusin'] as const;
+    const quitar = () => EVENTOS.forEach((n) => document.removeEventListener(n, alIndicio));
+    const alIndicio = (e: Event) => {
+      if (!(e.target instanceof Element) || !e.target.closest('a[href^="/"]')) return;
+      quitar();
+      SECTIONS.forEach((sec) => {
+        if (!sec.glyph) return;
+        const img = new Image();
+        img.src = glyphImage(sec.glyph);
+        img.decode?.().catch(() => {});
+      });
+    };
+    EVENTOS.forEach((n) => document.addEventListener(n, alIndicio, { passive: true }));
+    return quitar;
   }, []);
 
   const finish = useCallback(() => {

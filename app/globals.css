@@ -35,6 +35,7 @@
   /* Tipografía */
   --f-mono: var(--font-mono), ui-monospace, 'Courier New', monospace;
   --f-sans: var(--font-sans), 'Helvetica Neue', Arial, sans-serif;
+  --f-sans-cursiva: var(--font-sans-cursiva), var(--font-sans), 'Helvetica Neue', Arial, sans-serif;
   --f-pixel: var(--font-pixel), var(--font-mono), ui-monospace, monospace;
   /* Silkscreen solo se usa de 16px para arriba: más chica se emborrona. Las etiquetas usan esta: */
   --f-label: 600 12px/1.3 var(--font-mono), ui-monospace, monospace;
@@ -315,7 +316,7 @@ html.is-staging .crt-barrido, html.is-staging .crt-bloom { animation-play-state:
   font: 700 clamp(34px, 4.4vw, 76px)/0.95 var(--f-pixel); text-transform: uppercase; letter-spacing: 0.02em;
   color: var(--phos-hi); text-shadow: 3px 3px 0 var(--phos), -2px 0 0 rgba(250, 57, 186, 0.6), 2px 0 0 rgba(79, 134, 238, 0.7), 0 0 28px rgba(250, 57, 186, 0.55);
 }
-.hero-tagline { max-width: 520px; font: italic 17px/1.5 var(--f-sans); color: var(--blue-hi); border-left: 3px solid var(--blue); padding-left: 14px; text-align: left; }
+.hero-tagline { max-width: 520px; font: italic 17px/1.5 var(--f-sans-cursiva); color: var(--blue-hi); border-left: 3px solid var(--blue); padding-left: 14px; text-align: left; }
 .hero-event { display: flex; gap: 26px; align-items: flex-end; }
 .hero-event-text { display: flex; flex-direction: column; gap: 12px; }
 .hero-event h3 { font: 700 clamp(26px, 3.2vw, 46px)/1 var(--f-pixel); text-transform: uppercase; color: var(--phos); text-shadow: var(--fringe); }
@@ -543,7 +544,7 @@ a.logo-cell:hover { border-color: var(--phos); border-style: solid; }
 .opciones legend { width: 100%; padding: 0; margin-bottom: 6px; font: var(--f-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--phos-dim); }
 .opcion { position: relative; cursor: pointer; }
 .opcion input { position: absolute; opacity: 0; inset: 0; cursor: pointer; margin: 0; }
-.opcion span { display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border: 1px solid var(--rule); background: rgba(250, 57, 186, 0.03); font: 500 13px var(--f-mono); color: var(--phos-soft); }
+.opcion span { display: inline-flex; align-items: center; height: 38px; padding: 0 12px; border: 1px solid var(--rule); background: rgba(250, 57, 186, 0.03); font: 400 13px var(--f-mono); color: var(--phos-soft); }
 .opcion span::before { content: '[ ]'; margin-right: 8px; color: var(--phos-dim); }
 .opcion:hover span { border-color: var(--phos-dim); }
 .opcion input:checked + span { border-color: var(--phos); background: rgba(250, 57, 186, 0.16); box-shadow: inset 0 0 0 1px var(--phos); color: var(--phos-hi); }
@@ -977,7 +978,7 @@ html.embebido .panel-body { border-bottom: 3px solid var(--phos); }
 html.embebido .indice-evento { top: 0; }
 .evento-portada { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; align-items: start; }
 .evento-portada-texto { display: flex; flex-direction: column; gap: 14px; }
-.evento-lema { margin: 4px 0; padding-left: 14px; border-left: 3px solid var(--blue); font: italic 18px/1.5 var(--f-sans); color: var(--blue-hi); }
+.evento-lema { margin: 4px 0; padding-left: 14px; border-left: 3px solid var(--blue); font: italic 18px/1.5 var(--f-sans-cursiva); color: var(--blue-hi); }
 .evento-intro { font-size: 17px; line-height: 1.6; color: var(--phos-soft); }
 .exp { scroll-margin-top: calc(var(--marco) + var(--menu) + 54px); }
 .exp-barra { display: flex; align-items: center; gap: 12px; padding: 7px 12px; border: 3px solid var(--phos); background-color: var(--phos); background-image: var(--rayas); color: var(--screen); font: var(--f-label); letter-spacing: 0.08em; text-transform: uppercase; }
@@ -1013,7 +1014,7 @@ html.embebido .indice-evento { top: 0; }
 .faq { display: flex; flex-direction: column; gap: 8px; }
 .faq details { border: 2px solid var(--rule); background: rgba(250, 57, 186, 0.03); }
 .faq details[open] { border-color: var(--phos); }
-.faq summary { cursor: pointer; list-style: none; position: relative; padding: 12px 44px 12px 14px; font: 500 14px var(--f-mono); letter-spacing: 0.03em; color: var(--phos-hi); }
+.faq summary { cursor: pointer; list-style: none; position: relative; padding: 12px 44px 12px 14px; font: 400 14px var(--f-mono); letter-spacing: 0.03em; color: var(--phos-hi); }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary::before { content: '? '; color: var(--phos-dim); }
 .faq summary::after { content: '+'; position: absolute; right: 14px; top: 12px; color: var(--phos); font-weight: 600; }
@@ -1035,7 +1036,7 @@ html.embebido .indice-evento { top: 0; }
 .responsiva details p { font-size: 13px; margin: 6px 0; }
 .check--aviso { padding: 10px; border: 1px dashed var(--sangre); }
 .evento-cierre { margin-top: 20px; padding: 24px 0 6px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 8px; text-align: center; }
-.evento-cierre p:first-child { font: italic 18px var(--f-sans); color: var(--phos-hi); }
+.evento-cierre p:first-child { font: italic 18px var(--f-sans-cursiva); color: var(--phos-hi); }
 .evento-cierre a { color: var(--blue-hi); }
 /* Monitor de signos vitales */
 .monitor { border: 3px solid var(--clorofila); background: #050a07; box-shadow: 0 0 24px rgba(61, 220, 151, 0.2); }
@@ -1197,7 +1198,7 @@ html.embebido .indice-evento { top: 0; }
 .grafica-pie { font-size: 13px; line-height: 1.5; color: var(--phos-soft); border-top: 1px solid var(--rule); padding-top: 10px; }
 .grafica-pie b { font-family: var(--f-mono); color: var(--phos-hi); }
 .citas { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-.cita { margin: 0; padding: 14px 16px; border-left: 3px solid var(--blue-hi); background: rgba(33, 73, 142, 0.12); font: italic 15px/1.5 var(--f-sans); color: var(--phos-soft); display: flex; flex-direction: column; gap: 6px; }
+.cita { margin: 0; padding: 14px 16px; border-left: 3px solid var(--blue-hi); background: rgba(33, 73, 142, 0.12); font: italic 15px/1.5 var(--f-sans-cursiva); color: var(--phos-soft); display: flex; flex-direction: column; gap: 6px; }
 .cita cite { font: 600 11px var(--f-mono); font-style: normal; text-transform: uppercase; letter-spacing: 0.06em; color: var(--phos-dim); }
 .cita--grande { grid-column: 1 / -1; border-left-color: var(--phos); background: rgba(250, 57, 186, 0.08); font-size: clamp(18px, 2vw, 22px); color: var(--phos-hi); }
 .conclusiones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

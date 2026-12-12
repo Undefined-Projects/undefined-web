@@ -5,11 +5,16 @@ import { useStage } from './Stage';
 export function BackToTop() {
   const [show, setShow] = useState(false);
   const busy = useStage()?.busy ?? false;
+  // Una marca de 500px al inicio del documento: el botón aparece cuando sale de la vista.
+  // (Un IntersectionObserver no obliga al navegador a recalcular la página en cada evento de scroll, como sí lo hace leer scrollY.)
   useEffect(() => {
-    const on = () => setShow(window.scrollY > 500);
-    on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
+    const marca = document.createElement('div');
+    marca.setAttribute('aria-hidden', 'true');
+    marca.style.cssText = 'position:absolute;top:0;left:0;width:1px;height:500px;pointer-events:none;visibility:hidden';
+    document.body.appendChild(marca);
+    const io = new IntersectionObserver(([e]) => setShow(!e.isIntersecting));
+    io.observe(marca);
+    return () => { io.disconnect(); marca.remove(); };
   }, []);
   const visible = show && !busy;
   return (
