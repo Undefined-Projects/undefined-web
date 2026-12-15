@@ -18,6 +18,8 @@ import { headHack } from '@/lib/heads';
 import { HM2_SLUG, HM3_SLUG, rutaEdicion } from '@/lib/hm3';
 import { APW_RUTA, APW_SLUG } from '@/lib/apiwars';
 import { ALM_RUTA, ALM_SLUG } from '@/lib/lovecraft';
+import { HMB_RUTA, HMB_SLUG } from '@/lib/hmb';
+import { rutaTaller, tallerPorSlug } from '@/lib/hwl-talleres';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -58,9 +60,16 @@ export default async function Page({ params }: Props) {
   if (ev.slug === APW_SLUG && ev.estado === 'proxima') redirect(APW_RUTA);
   // A Lovecraftian Mystery vive en /lovecraftianmystery mientras es Próxima; al abrir inscripciones, aquí queda su registro.
   if (ev.slug === ALM_SLUG && ev.estado === 'proxima') redirect(ALM_RUTA);
+  // Hack My Business vive en /hackmybusiness mientras es Próxima; al abrir inscripciones, aquí queda su registro.
+  if (ev.slug === HMB_SLUG && ev.estado === 'proxima') redirect(HMB_RUTA);
+  // Los talleres de Hardware Labs con página propia viven en /hardwarelabs/<taller> mientras son Próximos.
+  const hwl = tallerPorSlug(ev.slug);
+  if (hwl && ev.estado === 'proxima') redirect(rutaTaller(hwl));
   const back = ev.tipo === 'hackmethon' ? { href: ev.slug === HM2_SLUG ? '/hackmethon2' : '/hackmethon', label: 'HackMeThon' }
     : ev.slug === APW_SLUG ? { href: APW_RUTA, label: 'APIs Wars' }
-    : ev.slug === ALM_SLUG ? { href: ALM_RUTA, label: 'Lovecraftian Mystery' } : { href: '/eventos', label: 'Eventos' };
+    : ev.slug === ALM_SLUG ? { href: ALM_RUTA, label: 'Lovecraftian Mystery' }
+    : ev.slug === HMB_SLUG ? { href: HMB_RUTA, label: 'Hack My Business' }
+    : hwl ? { href: rutaTaller(hwl), label: 'Hardware Labs' } : { href: '/eventos', label: 'Eventos' };
 
   if (ev.estado === 'finalizada') {
     const [fases, tabla, { data: fotos }] = await Promise.all([

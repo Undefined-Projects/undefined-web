@@ -1,5 +1,6 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { RUTAS_HWL } from '@/lib/hwl-talleres';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { requireAdmin } from '@/lib/auth';
@@ -26,7 +27,7 @@ const fechaHora = (v: FormDataEntryValue | null) => deInput(clean(v, 20));
 const slugify = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 const refrescar = (slug: string) => {
-  for (const p of [`/admin/${slug}`, `/eventos/${slug}`, '/eventos', '/hackmethon', '/hackmethon/registro', '/hackmethon2', '/apiwars', '/apiwars/registro', '/lovecraftianmystery', '/lovecraftianmystery/registro', '/comunidad', '/']) revalidatePath(p);
+  for (const p of [`/admin/${slug}`, `/eventos/${slug}`, '/eventos', '/hackmethon', '/hackmethon/registro', '/hackmethon2', '/apiwars', '/apiwars/registro', '/lovecraftianmystery', '/lovecraftianmystery/registro', '/hackmybusiness', '/hackmybusiness/registro', '/comunidad', '/', ...RUTAS_HWL]) revalidatePath(p);
 };
 
 export async function crearEvento(_: FormState, fd: FormData): Promise<FormState> {

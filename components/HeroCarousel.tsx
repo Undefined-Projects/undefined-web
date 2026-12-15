@@ -15,6 +15,8 @@ export type HeroEvent = {
   abiertas?: boolean;
   /** Ilustración de pixel art de fondo (contenido.carrusel del evento), como la pantalla del resumen. */
   ilustracion?: string | null;
+  /** Enlace propio (una serie de talleres agrupada); por defecto /eventos/<slug>. */
+  href?: string;
 };
 
 /** Un evento ya pasado con su resumen (fotos, podio, crónica). */
@@ -59,7 +61,7 @@ export function HeroCarousel({ tagline, comunidad, eventos, resumen, intervalo =
           </div>
           <div className="hero-bottom">
             <p>{e.descripcion}</p>
-            <SectionLink className="btn btn--accent" href={`/eventos/${e.slug}`}>{e.abiertas ? 'Inscribirme →' : 'Ver evento →'}</SectionLink>
+            <SectionLink className="btn btn--accent" href={e.href ?? `/eventos/${e.slug}`}>{e.abiertas ? 'Inscribirme →' : 'Ver evento →'}</SectionLink>
           </div>
         </>
       ),

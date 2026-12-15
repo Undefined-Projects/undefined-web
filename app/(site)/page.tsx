@@ -10,7 +10,8 @@ import { leerContenido } from '@/lib/contenido-evento';
 import { publicClient } from '@/lib/supabase/public';
 import { diaLocal, hora } from '@/lib/hora';
 import { dia, mes } from '@/lib/format';
-import { HeroCarousel } from '@/components/HeroCarousel';
+import { HeroCarousel, type HeroEvent } from '@/components/HeroCarousel';
+import { HWL_RUTA, TALLERES_HWL } from '@/lib/hwl-talleres';
 import { PixelAvatar } from '@/components/PixelAvatar';
 import { Tile } from '@/components/Tile';
 import { Footer } from '@/components/Layout';
@@ -40,12 +41,24 @@ export default async function Home() {
     fecha: `${dia(diaLocal(hm2.inicia_en))} ${mes(diaLocal(hm2.inicia_en))}`,
     cifras: (hm2c?.resumen?.destacados ?? []).filter(([, k]) => !/registrad/i.test(k)).slice(0, 3),
   } : null;
+  // Carrusel: los eventos destacados en /admin; si no hay, todos los próximos (hasta 5). Los talleres de
+  // Hardware Labs van juntos en una sola pantalla que lleva al índice de la serie (/hardwarelabs).
   const destacados = eventos.proximos.filter((e) => e.destacado).slice(0, 3);
-  const heroEventos = (destacados.length ? destacados : eventos.proximos.slice(0, 2)).map((e) => ({
+  const esHWL = (slug: string) => TALLERES_HWL.some((t) => t.slug === slug);
+  const hwl = eventos.proximos.filter((e) => esHWL(e.slug));
+  const aHero = (e: (typeof eventos.proximos)[number]): HeroEvent => ({
     slug: e.slug, nombre: e.nombre, dia: dia(diaLocal(e.inicia_en)), mes: mes(diaLocal(e.inicia_en)),
     hora: e.inicia_en ? hora(e.inicia_en) : null, lugar: e.sede, descripcion: e.descripcion, abiertas: e.estado === 'inscripciones',
     ilustracion: leerContenido(e.contenido)?.carrusel ?? null,
-  }));
+  });
+  const serieHWL: HeroEvent[] = hwl.length ? [{
+    slug: 'hardwarelabs', nombre: 'Hardware Labs', href: HWL_RUTA,
+    dia: dia(diaLocal(hwl[0].inicia_en)), mes: mes(diaLocal(hwl[0].inicia_en)),
+    lugar: `${hwl.length} talleres de hardware`, abiertas: false, ilustracion: '/images/eventos/hwl-esp32.webp',
+  }] : [];
+  const heroEventos = (destacados.length
+    ? destacados.map(aHero)
+    : [...eventos.proximos.filter((e) => !esHWL(e.slug)).map(aHero), ...serieHWL]).slice(0, 5);
   const S = SECTIONS;
   const row = (a: string, b: string, key: string) => (
     <div className="row" key={key}><span className="row-a">{a}</span><span className="row-b mono">{b}</span></div>

@@ -1,11 +1,12 @@
 'use server';
 import { revalidatePath } from 'next/cache';
+import { RUTAS_HWL } from '@/lib/hwl-talleres';
 import { createClient } from '@/lib/supabase/server';
 import { clean } from '@/lib/mail';
 import type { FormState } from './cuenta';
 
 const err = (e: { message?: string } | null) => ({ error: e?.message ?? 'Algo salió mal. Intenta de nuevo.' });
-const refrescar = (slug: string) => { revalidatePath(`/eventos/${slug}`); revalidatePath('/eventos'); revalidatePath('/hackmethon'); revalidatePath('/hackmethon2'); revalidatePath('/apiwars'); revalidatePath('/lovecraftianmystery'); revalidatePath('/comunidad'); };
+const refrescar = (slug: string) => { revalidatePath(`/eventos/${slug}`); revalidatePath('/eventos'); revalidatePath('/hackmethon'); revalidatePath('/hackmethon2'); revalidatePath('/apiwars'); revalidatePath('/lovecraftianmystery'); revalidatePath('/hackmybusiness'); RUTAS_HWL.forEach((r) => revalidatePath(r)); revalidatePath('/comunidad'); };
 /** La responsiva es obligatoria para cualquier forma de inscripción. */
 const responsiva = (fd: FormData) => fd.get('responsiva') === 'on';
 
